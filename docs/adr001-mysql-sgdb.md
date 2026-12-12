@@ -35,4 +35,4 @@ Adotar o Banco de dados Relacional MySQL na versão 8.0+
 
 - Exige disciplina com migrations para evoluir o schema sem quebrar o que já está rodando.
 - Tem o desempenho degrado para armazenamento de arquivos binários como registro, caso necessário essa funcionalidade.
-- Registros menos flexíveis no caos em que é necessário salvar dados como JSON.
+- Registros menos flexíveis no caso em que é necessário salvar dados como JSON.
