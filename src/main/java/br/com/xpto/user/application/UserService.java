@@ -1,0 +1,51 @@
+package br.com.xpto.user.application;
+
+import br.com.xpto.exception.ResourceNotFoundException;
+import br.com.xpto.user.domain.User;
+import br.com.xpto.user.persistence.UserJpaEntity;
+import br.com.xpto.user.persistence.UserJpaPersistenceMapper;
+import br.com.xpto.user.persistence.UserJpaRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class UserService {
+
+  private final UserJpaRepository repository;
+  private final UserJpaPersistenceMapper persistenceMapper;
+
+  public UserService(UserJpaRepository repository, UserJpaPersistenceMapper persistenceMapper) {
+    this.repository = repository;
+    this.persistenceMapper = persistenceMapper;
+  }
+
+  @Transactional(readOnly = true)
+  public User getUserById(long id) {
+    UserJpaEntity entity =
+        repository
+            .findById(id)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
+    return persistenceMapper.toDomain(entity);
+  }
+
+  @Transactional(readOnly = true)
+  public User getUserByCpf(String cpf) {
+    UserJpaEntity entity =
+        repository
+            .findByCpf(cpf)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("User with CPF %s was not found.".formatted(cpf)));
+    return persistenceMapper.toDomain(entity);
+  }
+
+  @Transactional(readOnly = true)
+  public User getUserByCnpj(String cnpj) {
+    UserJpaEntity entity =
+        repository
+            .findByCnpj(cnpj)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("User with CNPJ %s was not found.".formatted(cnpj)));
+    return persistenceMapper.toDomain(entity);
+  }
+}
