@@ -1,7 +1,7 @@
 package br.com.xpto.user.application;
 
+import br.com.xpto.exception.ResourceNotFoundException;
 import br.com.xpto.user.domain.User;
-import br.com.xpto.user.exception.UserNotFoundException;
 import br.com.xpto.user.persistence.UserJpaEntity;
 import br.com.xpto.user.persistence.UserJpaPersistenceMapper;
 import br.com.xpto.user.persistence.UserJpaRepository;
@@ -21,7 +21,11 @@ public class UserService {
 
   @Transactional(readOnly = true)
   public User getUserById(long id) {
-    UserJpaEntity entity = repository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+    UserJpaEntity entity =
+        repository
+            .findById(id)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
     return persistenceMapper.toDomain(entity);
   }
 }
