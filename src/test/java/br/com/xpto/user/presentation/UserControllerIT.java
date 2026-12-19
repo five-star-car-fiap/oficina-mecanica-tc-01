@@ -101,4 +101,69 @@ public class UserControllerIT {
       assertThat(exceptionResponse.getStatus()).isEqualTo(responseGet.getStatusCode());
     }
   }
+
+  @Nested
+  class GetUserByCpf {
+
+    @ParameterizedTest
+    @CsvSource({
+      "49628173022, Steve Rogers, 124, Apto 32",
+      "49628173103, Bruce Banner, 203,",
+      "49628173294, Wanda Maximoff, 17A,",
+      "49628173375, Sam Wilson, S/N, Km 4",
+      "49628173456, T'Challa Udaku, 8, Casa 2"
+    })
+    void shouldReturnUserWhenSearchingByValidCpf(
+        String cpf, String name, String number, String complement) throws JsonProcessingException {
+      ResponseEntity<String> responseGet =
+          restTemplate.getForEntity("/v1/users?cpf=%s".formatted(cpf), String.class);
+      assertEquals(HttpStatus.OK, responseGet.getStatusCode());
+
+      UserResponse user = objectMapper.readValue(responseGet.getBody(), UserResponse.class);
+      assertThat(user).isNotNull();
+      assertThat(user.name()).isEqualTo(name);
+      assertThat(user.cnpj()).isNull();
+      assertThat(user.address().number()).isEqualTo(number);
+      assertThat(user.address().complement()).isEqualTo(complement);
+      assertThat(user.cpf()).isEqualTo(cpf);
+    }
+
+    @Test
+    void shouldReturnError404WhenSearchingByNotExistCpf() throws JsonProcessingException {
+      String cpf = "12345678909";
+      ResponseEntity<String> responseGet =
+          restTemplate.getForEntity("/v1/users?cpf=%s".formatted(cpf), String.class);
+      assertEquals(HttpStatus.NOT_FOUND, responseGet.getStatusCode());
+
+      ExceptionResponse exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
+      assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
+      assertThat(exceptionResponse.getMessage())
+          .isEqualTo("User with CPF %s was not found.".formatted(cpf));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "abc,Invalid CPF.",
+      "123, Invalid CPF.",
+      "12345678900, Invalid CPF.",
+      "'', CPF is required.",
+      "' ', CPF is required."
+    })
+    void shouldReturnError400WhenSearchingByInvalidCpf(String cpf, String expectedMessage)
+        throws JsonProcessingException {
+      ResponseEntity<String> responseGet =
+          restTemplate.getForEntity("/v1/users?cpf=%s".formatted(cpf), String.class);
+      ExceptionResponse exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
+
+      assertThat(exceptionResponse.getTimestamp()).isNotNull();
+      assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
+      assertThat(responseGet.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(exceptionResponse.getValidations())
+          .contains(new ValidationResponse("cpf", expectedMessage));
+      assertThat(exceptionResponse.getMessage()).isEqualTo("Validation failed.");
+      assertThat(exceptionResponse.getStatus()).isEqualTo(responseGet.getStatusCode());
+    }
+  }
 }
