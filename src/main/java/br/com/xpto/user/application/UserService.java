@@ -48,4 +48,13 @@ public class UserService {
                 () -> new ResourceNotFoundException("User with CNPJ %s was not found.".formatted(cnpj)));
     return persistenceMapper.toDomain(entity);
   }
+
+  @Transactional
+  public User create(CreateUserCommand command) {
+    User user =
+        User.createNew(
+            command.name(), command.cpf(), command.cnpj(), command.contact(), command.address());
+    UserJpaEntity saved = repository.save(persistenceMapper.toEntity(user));
+    return persistenceMapper.toDomain(saved);
+  }
 }

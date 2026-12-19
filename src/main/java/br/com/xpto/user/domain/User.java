@@ -12,6 +12,11 @@ public record User(
     LocalDateTime createdAt,
     LocalDateTime updatedAt) {
 
+  public static User createNew(
+      String name, String cpf, String cnpj, Contact contact, Address address) {
+    return new User(null, name, cpf, cnpj, contact, address, LocalDateTime.now().withNano(0), null);
+  }
+
   public static class Builder {
     private Long id;
     private String name;
