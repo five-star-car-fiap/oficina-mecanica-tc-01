@@ -28,4 +28,14 @@ public class UserService {
                 () -> new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
     return persistenceMapper.toDomain(entity);
   }
+
+  @Transactional(readOnly = true)
+  public User getUserByCpf(String cpf) {
+    UserJpaEntity entity =
+        repository
+            .findByCpf(cpf)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("User with CPF %s was not found.".formatted(cpf)));
+    return persistenceMapper.toDomain(entity);
+  }
 }

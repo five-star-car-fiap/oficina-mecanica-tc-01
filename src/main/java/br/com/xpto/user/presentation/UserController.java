@@ -1,11 +1,14 @@
 package br.com.xpto.user.presentation;
 
 import br.com.xpto.user.application.UserService;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import org.hibernate.validator.constraints.br.CPF;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -24,5 +27,12 @@ public class UserController {
   public ResponseEntity<UserResponse> getUserById(
       @PathVariable("id") @Positive(message = "User ID must be positive.") Long id) {
     return ResponseEntity.ok(userMapper.toResponse(userService.getUserById(id)));
+  }
+
+  @GetMapping(params = "cpf")
+  public ResponseEntity<UserResponse> getUserByCpf(
+      @RequestParam("cpf") @NotBlank(message = "CPF is required.") @CPF(message = "Invalid CPF.")
+          String cpf) {
+    return ResponseEntity.ok(userMapper.toResponse(userService.getUserByCpf(cpf)));
   }
 }
