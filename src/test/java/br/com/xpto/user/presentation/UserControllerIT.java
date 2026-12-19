@@ -1,10 +1,9 @@
-package br.com.xpto.user.controller;
+package br.com.xpto.user.presentation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.xpto.handler.ExceptionResponse;
-import br.com.xpto.user.domain.User;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -32,9 +31,12 @@ public class UserControllerIT {
         ResponseEntity<String> responseGet = restTemplate.getForEntity("/v1/users/1", String.class);
         assertEquals(HttpStatus.OK, responseGet.getStatusCode());
 
-        User user = objectMapper.readValue(responseGet.getBody(), User.class);
+        UserResponse user = objectMapper.readValue(responseGet.getBody(), UserResponse.class);
         assertThat(user).isNotNull();
-        assertThat(user.getId()).isNotNull();
+        assertThat(user.id()).isEqualTo(1L);
+        assertThat(user.contact().phone()).isEqualTo("11900000021");
+        assertThat(user.address().zipCode()).isEqualTo("05417000");
+        assertThat(user.createdAt()).isNotNull();
     }
 
     @Test
