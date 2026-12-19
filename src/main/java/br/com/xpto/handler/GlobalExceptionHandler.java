@@ -2,13 +2,17 @@ package br.com.xpto.handler;
 
 import br.com.xpto.exception.ResourceNotFoundException;
 import br.com.xpto.user.exception.InvalidUserIdException;
+import java.sql.SQLException;
 import java.util.List;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.support.SQLStateSQLExceptionTranslator;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +22,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 @RestControllerAdvice
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class GlobalExceptionHandler {
+
+  private final SQLStateSQLExceptionTranslator sqlTranslator = new SQLStateSQLExceptionTranslator();
 
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<ExceptionResponse> handleResourceNotFound(ResourceNotFoundException ex) {
@@ -29,6 +35,19 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ExceptionResponse> handleIllegalArgumentException(InvalidUserIdException ex) {
     return ResponseEntity.badRequest()
         .body(new ExceptionResponse(HttpStatus.BAD_REQUEST, ex.getMessage()));
+  }
+
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  public ResponseEntity<ExceptionResponse> handleDataIntegrityViolation(
+      DataIntegrityViolationException ex) {
+    if (ex.contains(DuplicateKeyException.class)
+        || (ex.getMostSpecificCause() instanceof SQLException sql
+            && sqlTranslator.translate("Persist record", null, sql)
+                instanceof DuplicateKeyException)) {
+      return ResponseEntity.status(HttpStatus.CONFLICT)
+          .body(new ExceptionResponse(HttpStatus.CONFLICT, "A unique value is already in use."));
+    }
+    return internalServerError();
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
