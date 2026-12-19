@@ -1,6 +1,6 @@
 package br.com.xpto.user.presentation;
 
-import br.com.xpto.user.persistence.User;
+import br.com.xpto.user.persistence.UserJpaEntity;
 import br.com.xpto.user.exception.UserNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -21,8 +21,8 @@ public class UserController {
     private EntityManager entityManager;
 
     @GetMapping(value = "/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable("id") UserIdRequest request) {
-        User user = entityManager.find(User.class, request.id());
+    public ResponseEntity<UserJpaEntity> getUserById(@PathVariable("id") UserIdRequest request) {
+        UserJpaEntity user = entityManager.find(UserJpaEntity.class, request.id());
         if (user == null) {
             throw new UserNotFoundException(request.id());
         }

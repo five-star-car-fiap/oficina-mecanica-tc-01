@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "user")
-public class User {
+public class UserJpaEntity {
     @Id
     @GeneratedValue(strategy = IDENTITY)
     private Long id;
@@ -27,10 +27,10 @@ public class User {
     private String cnpj;
 
     @Embedded
-    private Contact contact;
+    private ContactJpaEmbeddable contact;
 
     @Embedded
-    private Address address;
+    private AddressJpaEmbeddable address;
 
     @Column(nullable = false, name = "created_at")
     private LocalDateTime createdAt;
@@ -39,14 +39,14 @@ public class User {
     private LocalDateTime updatedAt;
 
     /** used only by hibernate */
-    public User() {}
+    public UserJpaEntity() {}
 
-    public User(
+    public UserJpaEntity(
             String name,
             String cpf,
             String cnpj,
-            Contact contact,
-            Address address,
+            ContactJpaEmbeddable contact,
+            AddressJpaEmbeddable address,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ){
@@ -67,11 +67,11 @@ public class User {
         return createdAt;
     }
 
-    public Address getAddress() {
+    public AddressJpaEmbeddable getAddress() {
         return address;
     }
 
-    public Contact getContact() {
+    public ContactJpaEmbeddable getContact() {
         return contact;
     }
 

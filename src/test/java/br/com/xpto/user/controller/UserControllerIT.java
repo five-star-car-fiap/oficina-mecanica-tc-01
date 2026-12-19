@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.xpto.handler.ExceptionResponse;
-import br.com.xpto.user.persistence.User;
+import br.com.xpto.user.persistence.UserJpaEntity;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ public class UserControllerIT {
         ResponseEntity<String> responseGet = restTemplate.getForEntity("/v1/users/1", String.class);
         assertEquals(HttpStatus.OK, responseGet.getStatusCode());
 
-        User user = objectMapper.readValue(responseGet.getBody(), User.class);
+        UserJpaEntity user = objectMapper.readValue(responseGet.getBody(), UserJpaEntity.class);
         assertThat(user).isNotNull();
         assertThat(user.getId()).isNotNull();
     }
