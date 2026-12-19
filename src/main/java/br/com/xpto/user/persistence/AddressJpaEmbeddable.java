@@ -13,16 +13,16 @@ public class AddressJpaEmbeddable {
   @Column(columnDefinition = "VARCHAR(255)")
   private String street;
 
-  @Column(columnDefinition = "VARCHAR(10)")
+  @Column(length = 6)
   private String number;
 
   @Column(columnDefinition = "VARCHAR(255)")
   private String complement;
 
-  @Column(columnDefinition = "VARCHAR(10)")
+  @Column(length = 8)
   private String zipCode;
 
-  @Column(columnDefinition = "VARCHAR(50)")
+  @Column(length = 100)
   private String neighborhood;
 
   @Column(columnDefinition = "VARCHAR(100)")
@@ -30,7 +30,7 @@ public class AddressJpaEmbeddable {
 
   @Enumerated(EnumType.STRING)
   @JdbcTypeCode(SqlTypes.VARCHAR)
-  @Column(length = 100)
+  @Column(length = 2)
   private State state;
 
   /** used only by hibernate */
