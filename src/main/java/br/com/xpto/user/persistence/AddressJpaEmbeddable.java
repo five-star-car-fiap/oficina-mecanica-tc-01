@@ -1,10 +1,10 @@
-package br.com.xpto.user.domain;
+package br.com.xpto.user.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 @Embeddable
-public class Address {
+public class AddressJpaEmbeddable {
   @Column(columnDefinition = "VARCHAR(255)")
   private String street;
 
@@ -27,9 +27,9 @@ public class Address {
   private String state;
 
   /** used only by hibernate */
-  public Address() {}
+  public AddressJpaEmbeddable() {}
 
-  public Address(
+  public AddressJpaEmbeddable(
       String street,
       String number,
       String complement,

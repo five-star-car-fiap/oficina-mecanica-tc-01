@@ -1,0 +1,58 @@
+package br.com.xpto.stock.presentation;
+
+import br.com.xpto.stock.application.CreateStockItemCommand;
+import br.com.xpto.stock.domain.StockItem;
+import br.com.xpto.stock.domain.StockItemMeasureUnit;
+import br.com.xpto.stock.domain.StockItemType;
+import java.util.Locale;
+import org.springframework.stereotype.Component;
+
+@Component
+public class StockItemMapper {
+
+  public CreateStockItemCommand toCommand(CreateStockItemRequest request) {
+    return new CreateStockItemCommand(
+        request.sku(),
+        request.name(),
+        parseType(request.stockItemType()),
+        parseMeasureUnit(request.stockItemMeasureUnit()),
+        request.totalBalance(),
+        request.unitPrice());
+  }
+
+  public StockItemResponse toResponse(StockItem item) {
+    return new StockItemResponse(
+        item.id(),
+        item.name(),
+        item.stockItemType().toString(),
+        item.stockItemMeasureUnit().toString(),
+        item.totalBalance(),
+        item.reservedBalance(),
+        item.availableBalance(),
+        item.unitPrice(),
+        item.createdAt(),
+        item.updatedAt());
+  }
+
+  private StockItemType parseType(String raw) {
+    if (raw == null || raw.isBlank()) {
+      throw new IllegalArgumentException("stockItemType is required");
+    }
+    try {
+      return StockItemType.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException ex) {
+      throw new IllegalArgumentException("Invalid stockItemType: " + raw);
+    }
+  }
+
+  private StockItemMeasureUnit parseMeasureUnit(String raw) {
+    if (raw == null || raw.isBlank()) {
+      throw new IllegalArgumentException("stockItemMeasureUnit is required");
+    }
+    try {
+      return StockItemMeasureUnit.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException ex) {
+      throw new IllegalArgumentException("Invalid stockItemMeasureUnit: " + raw);
+    }
+  }
+}
