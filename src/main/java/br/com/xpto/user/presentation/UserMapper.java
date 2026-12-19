@@ -1,5 +1,6 @@
 package br.com.xpto.user.presentation;
 
+import br.com.xpto.user.application.CreateUserCommand;
 import br.com.xpto.user.domain.Address;
 import br.com.xpto.user.domain.Contact;
 import br.com.xpto.user.domain.User;
@@ -39,5 +40,29 @@ public class UserMapper {
         address.neighborhood(),
         address.city(),
         address.state());
+  }
+
+  public CreateUserCommand toCommand(CreateUserRequest request) {
+    return new CreateUserCommand(
+        request.name(),
+        request.cpf(),
+        request.cnpj(),
+        toCommand(request.contact()),
+        toCommand(request.address()));
+  }
+
+  private Contact toCommand(ContactRequest request) {
+    return new Contact(request.phone(), request.email());
+  }
+
+  private Address toCommand(AddressRequest request) {
+    return new Address(
+        request.street(),
+        request.number(),
+        request.complement(),
+        request.zipCode(),
+        request.neighborhood(),
+        request.city(),
+        request.state());
   }
 }

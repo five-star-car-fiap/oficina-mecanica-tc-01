@@ -41,4 +41,39 @@ public class UserJpaPersistenceMapper {
         address.getCity(),
         address.getState());
   }
+
+  public UserJpaEntity toEntity(User user) {
+    return new UserJpaEntity.Builder()
+        .id(user.id())
+        .name(user.name())
+        .cpf(user.cpf())
+        .cnpj(user.cnpj())
+        .contact(toEntity(user.contact()))
+        .address(toEntity(user.address()))
+        .createdAt(user.createdAt())
+        .updatedAt(user.updatedAt())
+        .build();
+  }
+
+  private ContactJpaEmbeddable toEntity(Contact contact) {
+    if (contact == null) {
+      return null;
+    }
+    return new ContactJpaEmbeddable(contact.email(), contact.phone());
+  }
+
+  private AddressJpaEmbeddable toEntity(Address address) {
+    if (address == null) {
+      return null;
+    }
+
+    return new AddressJpaEmbeddable(
+        address.street(),
+        address.number(),
+        address.complement(),
+        address.zipCode(),
+        address.neighborhood(),
+        address.city(),
+        address.state());
+  }
 }

@@ -13,106 +13,138 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "user")
 public class UserJpaEntity {
-    @Id
-    @GeneratedValue(strategy = IDENTITY)
+  @Id
+  @GeneratedValue(strategy = IDENTITY)
+  private Long id;
+
+  @Column(nullable = false, columnDefinition = "VARCHAR(255)")
+  private String name;
+
+  @Column(unique = true)
+  private String cpf;
+
+  @Column(unique = true)
+  private String cnpj;
+
+  @Embedded private ContactJpaEmbeddable contact;
+
+  @Embedded private AddressJpaEmbeddable address;
+
+  @Column(nullable = false, name = "created_at")
+  private LocalDateTime createdAt;
+
+  @Column(name = "updated_at")
+  private LocalDateTime updatedAt;
+
+  /** used only by hibernate */
+  public UserJpaEntity() {}
+
+  public UserJpaEntity(
+      Long id,
+      String name,
+      String cpf,
+      String cnpj,
+      ContactJpaEmbeddable contact,
+      AddressJpaEmbeddable address,
+      LocalDateTime createdAt,
+      LocalDateTime updatedAt) {
+    this.id = id;
+    this.name = name;
+    this.cpf = cpf;
+    this.cnpj = cnpj;
+    this.contact = contact;
+    this.address = address;
+    this.createdAt = createdAt;
+    this.updatedAt = updatedAt;
+  }
+
+  public LocalDateTime getUpdatedAt() {
+    return updatedAt;
+  }
+
+  public LocalDateTime getCreatedAt() {
+    return createdAt;
+  }
+
+  public AddressJpaEmbeddable getAddress() {
+    return address;
+  }
+
+  public ContactJpaEmbeddable getContact() {
+    return contact;
+  }
+
+  public String getCnpj() {
+    return cnpj;
+  }
+
+  public String getCpf() {
+    return cpf;
+  }
+
+  public String getName() {
+    return name;
+  }
+
+  public Long getId() {
+    return id;
+  }
+
+  public static final class Builder {
+
     private Long id;
-
-    @Column(nullable = false, columnDefinition = "VARCHAR(255)")
     private String name;
-
-    @Column(unique = true)
     private String cpf;
-
-    @Column(unique = true)
     private String cnpj;
-
-    @Embedded
     private ContactJpaEmbeddable contact;
-
-    @Embedded
     private AddressJpaEmbeddable address;
-
-    @Column(nullable = false, name = "created_at")
     private LocalDateTime createdAt;
-
-    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    /** used only by hibernate */
-    public UserJpaEntity() {}
+    public Builder() {}
 
-    public UserJpaEntity(
-            String name,
-            String cpf,
-            String cnpj,
-            ContactJpaEmbeddable contact,
-            AddressJpaEmbeddable address,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
-    ){
-        this.name = name;
-        this.cpf = cpf;
-        this.cnpj = cnpj;
-        this.contact = contact;
-        this.address = address;
-        this.createdAt = createdAt;
-        this.updatedAt = updatedAt;
+    public Builder id(Long id) {
+      this.id = id;
+      return this;
     }
 
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
+    public Builder name(String name) {
+      this.name = name;
+      return this;
     }
 
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
+    public Builder cpf(String cpf) {
+      this.cpf = cpf;
+      return this;
     }
 
-    public AddressJpaEmbeddable getAddress() {
-        return address;
+    public Builder cnpj(String cnpj) {
+      this.cnpj = cnpj;
+      return this;
     }
 
-    public ContactJpaEmbeddable getContact() {
-        return contact;
+    public Builder contact(ContactJpaEmbeddable contact) {
+      this.contact = contact;
+      return this;
     }
 
-    public String getCnpj() {
-        return cnpj;
+    public Builder address(AddressJpaEmbeddable address) {
+      this.address = address;
+      return this;
     }
 
-    public String getCpf() {
-        return cpf;
+    public Builder createdAt(LocalDateTime createdAt) {
+      this.createdAt = createdAt;
+      return this;
     }
 
-    public String getName() {
-        return name;
+    public Builder updatedAt(LocalDateTime updatedAt) {
+      this.updatedAt = updatedAt;
+      return this;
     }
 
-    public Long getId() {
-        return id;
+    public UserJpaEntity build() {
+      return new UserJpaEntity(id, name, cpf, cnpj, contact, address, createdAt, updatedAt);
     }
-
-    @Override
-    public String toString() {
-        return "User{"
-                + "id="
-                + id
-                + ", name='"
-                + name
-                + '\''
-                + ", cpf='"
-                + cpf
-                + '\''
-                + ", cnpj='"
-                + cnpj
-                + '\''
-                + ", contact="
-                + contact
-                + ", address="
-                + address
-                + ", createdAt="
-                + createdAt
-                + ", updatedAt="
-                + updatedAt
-                + '}';
-    }
+  }
 }
