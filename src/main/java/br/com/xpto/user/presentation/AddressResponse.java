@@ -1,5 +1,7 @@
 package br.com.xpto.user.presentation;
 
+import br.com.xpto.user.domain.State;
+
 public record AddressResponse(
     String street,
     String number,
@@ -7,4 +9,4 @@ public record AddressResponse(
     String zipCode,
     String neighborhood,
     String city,
-    String state) {}
+    State state) {}

@@ -7,4 +7,4 @@ public record Address(
     String zipCode,
     String neighborhood,
     String city,
-    String state) {}
+    State state) {}

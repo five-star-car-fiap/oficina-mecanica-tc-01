@@ -1,7 +1,12 @@
 package br.com.xpto.user.persistence;
 
+import br.com.xpto.user.domain.State;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Embeddable
 public class AddressJpaEmbeddable {
@@ -23,8 +28,10 @@ public class AddressJpaEmbeddable {
   @Column(columnDefinition = "VARCHAR(100)")
   private String city;
 
-  @Column(columnDefinition = "VARCHAR(100)")
-  private String state;
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.VARCHAR)
+  @Column(length = 100)
+  private State state;
 
   /** used only by hibernate */
   public AddressJpaEmbeddable() {}
@@ -36,7 +43,7 @@ public class AddressJpaEmbeddable {
       String zipCode,
       String neighborhood,
       String city,
-      String state) {
+      State state) {
     this.street = street;
     this.number = number;
     this.complement = complement;
@@ -70,7 +77,7 @@ public class AddressJpaEmbeddable {
     return city;
   }
 
-  public String getState() {
+  public State getState() {
     return state;
   }
 

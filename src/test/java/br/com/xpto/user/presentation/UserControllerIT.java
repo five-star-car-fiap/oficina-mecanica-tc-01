@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.xpto.handler.ExceptionResponse;
 import br.com.xpto.handler.ValidationResponse;
+import br.com.xpto.user.domain.State;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Nested;
@@ -41,7 +42,7 @@ public class UserControllerIT {
       assertThat(user.createdAt()).isNotNull();
       assertThat(user.name()).isEqualTo("Steve Rogers");
       assertThat(user.address().zipCode()).isEqualTo("05417000");
-      assertThat(user.address().state()).isEqualTo("SP");
+      assertThat(user.address().state()).isEqualTo(State.SP);
     }
 
     @ParameterizedTest
