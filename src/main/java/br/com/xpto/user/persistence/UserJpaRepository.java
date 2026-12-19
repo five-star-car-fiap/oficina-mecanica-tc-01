@@ -7,4 +7,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
   Optional<UserJpaEntity> findByCpf(String cpf);
+
+  Optional<UserJpaEntity> findByCnpj(String cnpj);
 }

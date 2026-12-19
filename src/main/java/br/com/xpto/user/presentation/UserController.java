@@ -3,6 +3,7 @@ package br.com.xpto.user.presentation;
 import br.com.xpto.user.application.UserService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import org.hibernate.validator.constraints.br.CNPJ;
 import org.hibernate.validator.constraints.br.CPF;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,10 +30,17 @@ public class UserController {
     return ResponseEntity.ok(userMapper.toResponse(userService.getUserById(id)));
   }
 
-  @GetMapping(params = "cpf")
+  @GetMapping(params = {"cpf", "!cnpj"})
   public ResponseEntity<UserResponse> getUserByCpf(
       @RequestParam("cpf") @NotBlank(message = "CPF is required.") @CPF(message = "Invalid CPF.")
           String cpf) {
     return ResponseEntity.ok(userMapper.toResponse(userService.getUserByCpf(cpf)));
+  }
+
+  @GetMapping(params = {"cnpj", "!cpf"})
+  public ResponseEntity<UserResponse> getUserByCnpj(
+      @RequestParam("cnpj") @NotBlank(message = "CNPJ is required.") @CNPJ(message = "Invalid CNPJ.")
+          String cnpj) {
+    return ResponseEntity.ok(userMapper.toResponse(userService.getUserByCnpj(cnpj)));
   }
 }
