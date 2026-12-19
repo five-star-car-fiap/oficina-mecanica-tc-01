@@ -36,3 +36,41 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/order_service_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
       SPRING_DATASOURCE_USERNAME: test
       SPRING_DATASOURCE_PASSWORD: test
+
+  sonarqube:
+    profiles:
+      - app
+    image: sonarqube
+    container_name: order-service-sonarqube
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+      SONAR_JDBC_URL: jdbc:postgresql://postgres:5432/sonarqube-db
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - ./.volumes/sonarqube/data:/opt/sonarqube/data
+      - ./.volumes/sonarqube/extensions:/opt/sonarqube/extensions
+      - ./.volumes/sonarqube/logs:/opt/sonarqube/logs
+
+  postgres:
+    profiles:
+      - app
+    image: postgres:16-alpine
+    container_name: order-service-sonar-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonarqube-db
+    volumes:
+      - ./.volumes/sonarqube/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U sonar -d sonarqube-db -h 127.0.0.1" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
