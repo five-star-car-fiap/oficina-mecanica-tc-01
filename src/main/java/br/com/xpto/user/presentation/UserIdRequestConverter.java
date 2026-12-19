@@ -1,4 +1,4 @@
-package br.com.xpto.user.dto;
+package br.com.xpto.user.presentation;
 
 import br.com.xpto.user.exception.InvalidUserIdException;
 import org.springframework.core.convert.converter.Converter;

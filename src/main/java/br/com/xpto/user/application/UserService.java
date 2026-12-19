@@ -1,0 +1,27 @@
+package br.com.xpto.user.application;
+
+import br.com.xpto.user.domain.User;
+import br.com.xpto.user.exception.UserNotFoundException;
+import br.com.xpto.user.persistence.UserJpaEntity;
+import br.com.xpto.user.persistence.UserJpaPersistenceMapper;
+import br.com.xpto.user.persistence.UserJpaRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class UserService {
+
+  private final UserJpaRepository repository;
+  private final UserJpaPersistenceMapper persistenceMapper;
+
+  public UserService(UserJpaRepository repository, UserJpaPersistenceMapper persistenceMapper) {
+    this.repository = repository;
+    this.persistenceMapper = persistenceMapper;
+  }
+
+  @Transactional(readOnly = true)
+  public User getUserById(long id) {
+    UserJpaEntity entity = repository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+    return persistenceMapper.toDomain(entity);
+  }
+}
