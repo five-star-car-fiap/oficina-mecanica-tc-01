@@ -1,4 +1,4 @@
-package br.com.xpto.user.controller;
+package br.com.xpto.user.presentation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThat;
