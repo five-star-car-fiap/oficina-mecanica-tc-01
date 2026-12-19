@@ -1,31 +1,25 @@
 package br.com.xpto.user.presentation;
 
-import br.com.xpto.user.persistence.UserJpaEntity;
-import br.com.xpto.user.exception.UserNotFoundException;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-
+import br.com.xpto.user.application.UserService;
+import br.com.xpto.user.domain.User;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/v1/users")
 public class UserController {
 
-    @PersistenceContext
-    private EntityManager entityManager;
+  private final UserService userService;
 
-    @GetMapping(value = "/{id}")
-    public ResponseEntity<UserJpaEntity> getUserById(@PathVariable("id") UserIdRequest request) {
-        UserJpaEntity user = entityManager.find(UserJpaEntity.class, request.id());
-        if (user == null) {
-            throw new UserNotFoundException(request.id());
-        }
-       return  ResponseEntity.ok(user);
-    }
+  public UserController(UserService userService) {
+    this.userService = userService;
+  }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<User> getUserById(@PathVariable("id") UserIdRequest request) {
+    return ResponseEntity.ok(userService.getUserById(request.id()));
+  }
 }
