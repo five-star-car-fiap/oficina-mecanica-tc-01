@@ -8,6 +8,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -59,6 +60,13 @@ public class GlobalExceptionHandler {
   private ValidationResponse toValidationResponse(MessageSourceResolvable error, String field) {
     String path = error instanceof FieldError fieldError ? fieldError.getField() : field;
     return new ValidationResponse(path, error.getDefaultMessage());
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ExceptionResponse> handleUnreadableRequest(
+      HttpMessageNotReadableException ex) {
+    return ResponseEntity.badRequest()
+        .body(new ExceptionResponse(HttpStatus.BAD_REQUEST, "Invalid request body."));
   }
 
   private ResponseEntity<ExceptionResponse> internalServerError() {
