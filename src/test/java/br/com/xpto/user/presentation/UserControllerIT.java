@@ -8,6 +8,7 @@ import br.com.xpto.handler.ValidationResponse;
 import br.com.xpto.user.domain.State;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -236,6 +237,150 @@ public class UserControllerIT {
           .contains(new ValidationResponse("cnpj", expectedMessage));
       assertThat(exceptionResponse.getMessage()).isEqualTo("Validation failed.");
       assertThat(exceptionResponse.getStatus()).isEqualTo(responseGet.getStatusCode());
+    }
+  }
+
+  @Nested
+  class CreateUser {
+
+    private final ContactRequest contact =
+        new ContactRequest("11987654321", "natasha.romanoff@example.com");
+
+    private final AddressRequest address =
+        new AddressRequest(
+            "Avenida dos Vingadores",
+            "616",
+            "Torre dos Vingadores",
+            "05417000",
+            "Pinheiros",
+            "São Paulo",
+            State.SP);
+
+    private CreateUserRequest individualRequest() {
+      return new CreateUserRequest("Natasha Romanoff", "52998224725", null, contact, address);
+    }
+
+    @Test
+    void shouldCreateIndividualAndFindItByCpf() {
+      CreateUserRequest individual = individualRequest();
+
+      ResponseEntity<UserResponse> response =
+          restTemplate.postForEntity("/v1/users", individual, UserResponse.class);
+
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+      UserResponse created = response.getBody();
+      assertThat(created).isNotNull();
+      assertThat(created.id()).isPositive();
+      assertThat(created.createdAt()).isNotNull();
+      assertThat(response.getHeaders().getLocation().getPath()).isEqualTo("/v1/users/" + created.id());
+      assertThat(created.name()).isEqualTo(individual.name());
+      assertThat(created.cpf()).isEqualTo(individual.cpf());
+      assertThat(created.cnpj()).isNull();
+      assertThat(created.contact().phone()).isEqualTo(individual.contact().phone());
+      assertThat(created.contact().email()).isEqualTo(individual.contact().email());
+
+      ResponseEntity<UserResponse> lookup =
+          restTemplate.getForEntity("/v1/users?cpf={cpf}", UserResponse.class, individual.cpf());
+
+      assertThat(lookup.getStatusCode()).isEqualTo(HttpStatus.OK);
+      assertThat(lookup.getBody()).isEqualTo(created);
+    }
+
+    @Test
+    void shouldCreateCompanyAndFindItByCnpj() {
+      CreateUserRequest company =
+          new CreateUserRequest(
+              "Pepper Potts Tecnologia Ltda",
+              null,
+              "64257036000138",
+              new ContactRequest("11987654322", "pepper.potts@example.com"),
+              address);
+
+      ResponseEntity<UserResponse> response =
+          restTemplate.postForEntity("/v1/users", company, UserResponse.class);
+
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+      UserResponse created = response.getBody();
+      assertThat(created).isNotNull();
+      assertThat(created.id()).isPositive();
+      assertThat(created.createdAt()).isNotNull();
+      assertThat(response.getHeaders().getLocation().getPath()).isEqualTo("/v1/users/" + created.id());
+      assertThat(created.name()).isEqualTo(company.name());
+      assertThat(created.cpf()).isNull();
+      assertThat(created.cnpj()).isEqualTo(company.cnpj());
+      assertThat(created.contact().phone()).isEqualTo(company.contact().phone());
+      assertThat(created.contact().email()).isEqualTo(company.contact().email());
+
+      ResponseEntity<UserResponse> lookup =
+          restTemplate.getForEntity("/v1/users?cnpj={cnpj}", UserResponse.class, company.cnpj());
+
+      assertThat(lookup.getStatusCode()).isEqualTo(HttpStatus.OK);
+      assertThat(lookup.getBody()).isEqualTo(created);
+    }
+
+    @ParameterizedTest(name = "Duplicate {0} returns HTTP 409")
+    @CsvSource({
+      "cpf, 49628173022, , 11987654323, vision@example.com",
+      "cnpj, , 64257031000105, 11987654323, vision@example.com",
+      "phone, 49628173537, , 11900000021, vision@example.com",
+      "email, 49628173537, , 11987654323, steve.rogers@example.com"
+    })
+    void shouldRejectDuplicateRegistration(
+        String field, String cpf, String cnpj, String phone, String email) {
+      var request =
+          new CreateUserRequest(
+              "Vision Westview", cpf, cnpj, new ContactRequest(phone, email), address);
+      var response = restTemplate.postForEntity("/v1/users", request, ExceptionResponse.class);
+
+      assertThat(response.getStatusCode()).as("Duplicate %s", field).isEqualTo(HttpStatus.CONFLICT);
+      assertThat(response.getBody()).isNotNull();
+      assertThat(response.getBody().getStatus()).isEqualTo(HttpStatus.CONFLICT);
+      assertThat(response.getBody().getMessage()).isEqualTo("A unique value is already in use.");
+    }
+
+    @Test
+    void shouldReturnAllValidationsIncludingRepeatedFields() {
+      ObjectNode body = objectMapper.valueToTree(individualRequest());
+      body.remove("cpf");
+      body.withObject("/contact").put("phone", "").put("email", "invalid");
+      body.withObject("/address").put("zipCode", "123");
+
+      var response = restTemplate.postForEntity("/v1/users", body, ExceptionResponse.class);
+
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(response.getBody()).isNotNull();
+      assertThat(response.getBody().getMessage()).isEqualTo("Validation failed.");
+      assertThat(response.getBody().getValidations())
+          .containsExactlyInAnyOrder(
+              new ValidationResponse(
+                  "documentValid", "Either CPF or CNPJ must be provided, but not both."),
+              new ValidationResponse("contact.phone", "Phone is required."),
+              new ValidationResponse("contact.phone", "Invalid phone."),
+              new ValidationResponse("contact.email", "Invalid email."),
+              new ValidationResponse("address.zipCode", "Invalid zip code."));
+    }
+
+    @Test
+    void shouldRejectUnknownState() {
+      ObjectNode body = objectMapper.valueToTree(individualRequest());
+      body.withObject("/address").put("state", "XX");
+      assertBadRequest(body, "Invalid state.");
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenStateIsOmittedFromJson() {
+      ObjectNode body = objectMapper.valueToTree(individualRequest());
+      body.withObject("/address").remove("state");
+      assertBadRequest(body, "State is required.");
+    }
+
+    private void assertBadRequest(ObjectNode request, String message) {
+      var response = restTemplate.postForEntity("/v1/users", request, ExceptionResponse.class);
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(response.getBody()).isNotNull();
+      assertThat(response.getBody().getMessage()).isEqualTo("Validation failed.");
+      assertThat(response.getBody().getValidations())
+          .containsExactly(new ValidationResponse("address.state", message));
     }
   }
 }
