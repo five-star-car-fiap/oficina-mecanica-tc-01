@@ -20,6 +20,8 @@ services:
       start_period: 10s
 
   order-service:
+    profiles:
+      - app
     build:
       context: .
       dockerfile: Dockerfile
