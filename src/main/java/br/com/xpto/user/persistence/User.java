@@ -1,4 +1,4 @@
-package br.com.xpto.user.domain;
+package br.com.xpto.user.persistence;
 
 import static jakarta.persistence.GenerationType.IDENTITY;
 

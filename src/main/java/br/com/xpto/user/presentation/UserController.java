@@ -1,7 +1,6 @@
-package br.com.xpto.user.controller;
+package br.com.xpto.user.presentation;
 
-import br.com.xpto.user.domain.User;
-import br.com.xpto.user.dto.UserIdRequest;
+import br.com.xpto.user.persistence.User;
 import br.com.xpto.user.exception.UserNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
