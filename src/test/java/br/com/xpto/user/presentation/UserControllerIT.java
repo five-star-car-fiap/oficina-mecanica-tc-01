@@ -166,4 +166,75 @@ public class UserControllerIT {
       assertThat(exceptionResponse.getStatus()).isEqualTo(responseGet.getStatusCode());
     }
   }
+
+  @Test
+  void shouldRejectSimultaneousCpfAndCnpj() {
+    var response = restTemplate.getForEntity(
+        "/v1/users?cpf=49628173022&cnpj=64257031000105", String.class);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  @Nested
+  class GetUserByCnpj {
+
+    @ParameterizedTest
+    @CsvSource({
+      "64257031000105, Tony Stark Indústrias Ltda, 4132340022, tony.stark@example.com",
+      "64257032000150, Clint Barton Treinamentos Ltda, 51900000024, clint.barton+arco@example.com",
+      "64257033000102, Thor Odinson Energia Ltda, 11900000026, thor.odinson@example.com",
+      "64257034000149, Scott Lang Tecnologia Ltda, 69900000028, scott.lang@example.com",
+      "64257035000193, Carol Danvers Aviação Ltda, 81900000030, carol.danvers@example.com"
+    })
+    void shouldReturnUserWhenSearchingByValidCnpj(
+        String cnpj, String name, String phone, String email) throws JsonProcessingException {
+      ResponseEntity<String> responseGet =
+          restTemplate.getForEntity("/v1/users?cnpj=%s".formatted(cnpj), String.class);
+      assertEquals(HttpStatus.OK, responseGet.getStatusCode());
+
+      UserResponse user = objectMapper.readValue(responseGet.getBody(), UserResponse.class);
+      assertThat(user).isNotNull();
+      assertThat(user.name()).isEqualTo(name);
+      assertThat(user.cpf()).isNull();
+      assertThat(user.contact()).isEqualTo(new ContactResponse(phone, email));
+      assertThat(user.cnpj()).isEqualTo(cnpj);
+    }
+
+    @Test
+    void shouldReturnError404WhenSearchingByNotExistCnpj() throws JsonProcessingException {
+      String cnpj = "12345678000195";
+      ResponseEntity<String> responseGet =
+          restTemplate.getForEntity("/v1/users?cnpj=%s".formatted(cnpj), String.class);
+      assertEquals(HttpStatus.NOT_FOUND, responseGet.getStatusCode());
+
+      ExceptionResponse exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
+      assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
+      assertThat(exceptionResponse.getMessage())
+          .isEqualTo("User with CNPJ %s was not found.".formatted(cnpj));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "abc,Invalid CNPJ.",
+      "123, Invalid CNPJ.",
+      "12345678000199, Invalid CNPJ.",
+      "'', CNPJ is required.",
+      "' ', CNPJ is required."
+    })
+    void shouldReturnError400WhenSearchingByInvalidCnpj(String cnpj, String expectedMessage)
+        throws JsonProcessingException {
+      ResponseEntity<String> responseGet =
+          restTemplate.getForEntity("/v1/users?cnpj=%s".formatted(cnpj), String.class);
+      ExceptionResponse exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
+
+      assertThat(exceptionResponse.getTimestamp()).isNotNull();
+      assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
+      assertThat(responseGet.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(exceptionResponse.getValidations())
+          .contains(new ValidationResponse("cnpj", expectedMessage));
+      assertThat(exceptionResponse.getMessage()).isEqualTo("Validation failed.");
+      assertThat(exceptionResponse.getStatus()).isEqualTo(responseGet.getStatusCode());
+    }
+  }
 }
