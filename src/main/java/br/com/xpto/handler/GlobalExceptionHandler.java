@@ -1,7 +1,6 @@
 package br.com.xpto.handler;
 
 import br.com.xpto.exception.ResourceNotFoundException;
-import br.com.xpto.user.exception.InvalidUserIdException;
 import java.sql.SQLException;
 import java.util.List;
 import org.springframework.context.MessageSourceResolvable;
@@ -29,12 +28,6 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ExceptionResponse> handleResourceNotFound(ResourceNotFoundException ex) {
     return ResponseEntity.status(HttpStatus.NOT_FOUND)
         .body(new ExceptionResponse(HttpStatus.NOT_FOUND, ex.getMessage()));
-  }
-
-  @ExceptionHandler(InvalidUserIdException.class)
-  public ResponseEntity<ExceptionResponse> handleIllegalArgumentException(InvalidUserIdException ex) {
-    return ResponseEntity.badRequest()
-        .body(new ExceptionResponse(HttpStatus.BAD_REQUEST, ex.getMessage()));
   }
 
   @ExceptionHandler(DataIntegrityViolationException.class)

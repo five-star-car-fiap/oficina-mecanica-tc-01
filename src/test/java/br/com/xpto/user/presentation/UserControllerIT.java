@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.xpto.handler.ExceptionResponse;
+import br.com.xpto.handler.ValidationResponse;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,8 @@ public class UserControllerIT {
 
         ExceptionResponse exceptionResponse = objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
         assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
-        assertThat(exceptionResponse.getMessage()).isEqualTo(expectedMessage);
+        assertThat(exceptionResponse.getMessage()).isEqualTo("Validation failed.");
+        assertThat(exceptionResponse.getValidations())
+                .containsExactly(new ValidationResponse("id", expectedMessage));
     }
 }
