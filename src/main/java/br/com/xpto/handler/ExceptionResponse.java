@@ -1,34 +1,59 @@
 package br.com.xpto.handler;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import org.springframework.http.HttpStatus;
-
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.http.HttpStatus;
 
 public class ExceptionResponse {
 
-    private final HttpStatus status;
+  private final HttpStatus status;
 
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
-    private final LocalDateTime timestamp;
+  @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
+  private final LocalDateTime timestamp;
 
-    private final String message;
+  private final String message;
 
-    public ExceptionResponse(HttpStatus status, String message) {
-        this.status = status;
-        this.message = message;
-        this.timestamp = LocalDateTime.now();
-    }
+  @JsonInclude(JsonInclude.Include.NON_EMPTY)
+  private final List<ValidationResponse> validations;
 
-    public HttpStatus getStatus() {
-        return status;
-    }
+  public ExceptionResponse(HttpStatus status, String message) {
+    this(status, message, LocalDateTime.now(), List.of());
+  }
 
-    public LocalDateTime getTimestamp() {
-        return timestamp;
-    }
+  public static ExceptionResponse validationFailed(List<ValidationResponse> validations) {
+    return new ExceptionResponse(
+        HttpStatus.BAD_REQUEST, "Validation failed.", LocalDateTime.now(), validations);
+  }
 
-    public String getMessage() {
-        return message;
-    }
+  @JsonCreator
+  private ExceptionResponse(
+      @JsonProperty("status") HttpStatus status,
+      @JsonProperty("message") String message,
+      @JsonProperty("timestamp") LocalDateTime timestamp,
+      @JsonProperty("validations") List<ValidationResponse> validations) {
+    this.status = status;
+    this.message = message;
+    this.timestamp = timestamp;
+    this.validations = validations == null ? List.of() : List.copyOf(validations);
+  }
+
+  public List<ValidationResponse> getValidations() {
+    return validations;
+  }
+
+  public HttpStatus getStatus() {
+    return status;
+  }
+
+  public LocalDateTime getTimestamp() {
+    return timestamp;
+  }
+
+  public String getMessage() {
+    return message;
+  }
 }
