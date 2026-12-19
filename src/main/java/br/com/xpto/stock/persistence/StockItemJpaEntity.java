@@ -2,6 +2,7 @@ package br.com.xpto.stock.persistence;
 
 import br.com.xpto.stock.domain.StockItemMeasureUnit;
 import br.com.xpto.stock.domain.StockItemType;
+import br.com.xpto.stock.utils.SkuValidator;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -54,7 +55,7 @@ public class StockItemJpaEntity {
   private LocalDateTime updatedAt;
 
   /** used only by hibernate */
-  protected StockItemJpaEntity() {}
+  public StockItemJpaEntity() {}
 
   public StockItemJpaEntity(
       Long id,
@@ -68,7 +69,7 @@ public class StockItemJpaEntity {
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {
     this.id = id;
-    this.sku = sku;
+    this.sku = SkuValidator.validate(sku);
     this.name = validateName(name);
     this.stockItemType = Objects.requireNonNull(stockItemType, "itemType must not be null");
     this.stockItemMeasureUnit =

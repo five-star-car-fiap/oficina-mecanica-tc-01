@@ -24,6 +24,7 @@ public class StockItemPersistenceMapper {
   public StockItem toDomain(StockItemJpaEntity entity) {
     return new StockItem.Builder()
         .id(entity.getId())
+        .sku(entity.getSku())
         .name(entity.getName())
         .stockItemType(entity.getStockItemType())
         .stockItemMeasureUnit(entity.getStockItemMeasureUnit())
