@@ -1,4 +1,4 @@
-package br.com.xpto.shared.presentation.handler;
+package br.com.xpto.shared.handler;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;

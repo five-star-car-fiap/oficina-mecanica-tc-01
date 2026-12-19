@@ -1,9 +1,13 @@
-package br.com.xpto.shared.presentation.handler;
+package br.com.xpto.shared.handler;
 
+import br.com.xpto.shared.exception.DuplicatedResourceException;
+import br.com.xpto.shared.presentation.ApiResponse;
 import br.com.xpto.user.exception.InvalidUserIdException;
 import br.com.xpto.user.exception.UserNotFoundException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -22,5 +26,27 @@ public class GlobalExceptionHandler {
     ExceptionResponse exceptionResponse =
         new ExceptionResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     return new ResponseEntity<>(exceptionResponse, HttpStatus.BAD_REQUEST);
+  }
+
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex) {
+    List<ApiResponse.FieldError> fields =
+        ex.getBindingResult().getFieldErrors().stream()
+            .map(err -> new ApiResponse.FieldError(err.getField(), err.getDefaultMessage()))
+            .toList();
+
+    return ResponseEntity.badRequest().body(ApiResponse.error("Invalid data", fields));
+  }
+
+  @ExceptionHandler(DuplicatedResourceException.class)
+  public ResponseEntity<ApiResponse<Object>> handleDuplicatedResource(
+      DuplicatedResourceException ex) {
+    List<ApiResponse.FieldError> fields =
+        ex.field() != null
+            ? List.of(new ApiResponse.FieldError(ex.field(), ex.getMessage()))
+            : List.of();
+
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(ApiResponse.error("Filed to create", fields));
   }
 }
