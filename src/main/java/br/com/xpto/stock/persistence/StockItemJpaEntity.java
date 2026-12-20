@@ -25,7 +25,7 @@ public class StockItemJpaEntity {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(nullable = false, unique = true)
+  @Column(nullable = false, unique = true, length = 40)
   private String sku;
 
   @Column(nullable = false)
