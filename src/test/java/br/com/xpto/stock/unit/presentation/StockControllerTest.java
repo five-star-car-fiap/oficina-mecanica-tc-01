@@ -81,6 +81,7 @@ class StockControllerTest {
     StockItemResponse expectedResponse =
         new StockItemResponse(
             10L,
+            "TECFIL-PSL55-PART",
             "Filtro de óleo do motor",
             "PART",
             "UNIT",
