@@ -65,4 +65,4 @@ VALUES
      CURRENT_TIMESTAMP(6)),
     ('SILICONE-VASEL-SUPPLY', 'Vaselina sólida neutra', 'SUPPLY', 'KG', 12.000, 0.000, 56.00, CURRENT_TIMESTAMP(6)),
     ('SOLDA-ESTANHO-SUPPLY', 'Fio de solda para chicote elétrico', 'SUPPLY', 'UNIT', 15.000, 0.000, 38.00,
-     CURRENT_TIMESTAMP(6));
+     CURRENT_TIMESTAMP(6));""
