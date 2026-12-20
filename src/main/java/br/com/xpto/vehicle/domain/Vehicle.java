@@ -23,7 +23,7 @@ public class Vehicle {
             throw new IllegalArgumentException("Color is required.");
         }
 
-        if (manufacturingYear == null || manufacturingYear > 1769 || manufacturingYear <= Year.now().getValue()){
+        if (manufacturingYear == null || manufacturingYear < 1769 || manufacturingYear > Year.now().getValue()){
             throw new IllegalArgumentException("A valid manufacturing year is required.");
         }
         
@@ -54,21 +54,11 @@ public class Vehicle {
         return model;
     }
 
-    public String color(){
+    public String getColor(){
         return color;
     }
 
     public Integer getManufacturingYear() {
         return manufacturingYear;
-    }
-
-    public Vehicle build() {
-        return new Vehicle(
-                id,
-                plate,
-                model,
-                color,
-                manufacturingYear
-        );
     }
 }
