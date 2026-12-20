@@ -47,6 +47,6 @@ public class GlobalExceptionHandler {
             : List.of();
 
     return ResponseEntity.status(HttpStatus.CONFLICT)
-        .body(ApiResponse.error("Filed to create", fields));
+        .body(ApiResponse.error("Failed to create", fields));
   }
 }
