@@ -61,3 +61,36 @@ INSERT INTO `user` (
 
       ('Transportadora Rota Clara Ltda', NULL, '64257040000104', '67900000040', 'rota.clara@example.com',
        'Avenida das Indústrias', '1080', 'Galpão 4', '79008000', 'Centro', 'Campo Grande', 'MS');
+INSERT INTO vehicle (
+    plate, model, color, manufacturing_year
+) VALUES
+      ('ABC1D23', 'Honda Civic', 'Preto', 2020),
+      ('DEF2G45', 'Toyota Corolla', 'Branco', 2022),
+      ('GHI3J67', 'Volkswagen Golf', 'Prata', 2019),
+      ('JKL4M89', 'Chevrolet Onix', 'Vermelho', 2023),
+      ('MNO5P12', 'Hyundai HB20', 'Azul', 2021),
+      ('PQR6S34', 'Fiat Argo', 'Branco', 2020),
+      ('STU7V56', 'Jeep Renegade', 'Cinza', 2022),
+      ('VWX8Y90', 'Ford Ka', 'Preto', 2018),
+      ('YZA9B12', 'Nissan Kicks', 'Prata', 2023),
+      ('BCD0E34', 'Renault Kwid', 'Vermelho', 2021),
+      ('EFG1H56', 'Volkswagen Polo', 'Azul', 2022),
+      ('HIJ2K78', 'Toyota Yaris', 'Branco', 2020),
+      ('KLM3N90', 'Honda HR-V', 'Cinza', 2023),
+      ('NOP4Q12', 'Chevrolet Tracker', 'Preto', 2021),
+      ('QRS5T34', 'Fiat Cronos', 'Prata', 2019),
+      ('TUV6W56', 'Hyundai Creta', 'Branco', 2024),
+      ('WXY7Z89', 'Jeep Compass', 'Azul', 2022),
+      ('ZAB8C01', 'BMW 320i', 'Preto', 2023),
+      ('CDE9F23', 'Mercedes-Benz C180', 'Prata', 2020),
+      ('FGH0I45', 'Audi A3', 'Branco', 2021),
+      ('IJK1L67', 'Volkswagen T-Cross', 'Cinza', 2024),
+      ('LMN2O89', 'Toyota Hilux', 'Preto', 2019),
+      ('OPQ3R01', 'Chevrolet S10', 'Branco', 2022),
+      ('RST4U23', 'Fiat Toro', 'Vermelho', 2023),
+      ('UVW5X45', 'Honda Fit', 'Prata', 2017),
+      ('XYZ6A78', 'Ford Ranger', 'Azul', 2021),
+      ('ABC7D90', 'Renault Duster', 'Cinza', 2020),
+      ('DEF8G12', 'Nissan Versa', 'Branco', 2022),
+      ('GHI9J34', 'Hyundai Tucson', 'Preto', 2018),
+      ('JKL0M56', 'Porsche 911', 'Vermelho', 2024);
