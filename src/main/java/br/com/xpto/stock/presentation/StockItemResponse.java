@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 
 public record StockItemResponse(
     Long id,
+    String sku,
     String name,
     String stockItemType,
     String stockItemMeasureUnit,
