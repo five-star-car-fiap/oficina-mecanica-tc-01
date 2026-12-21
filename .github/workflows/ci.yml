@@ -35,7 +35,7 @@ jobs:
           cache: maven
 
       - name: Compile project
-        run: ./mvnw --batch-mode test-compile
+        run: mvn --batch-mode test-compile
 
       - name: Run only *Test unit tests
-        run: ./mvnw --batch-mode test -Dtest="*Test" -DfailIfNoTests=false -DskipITs -DexcludedGroups=integration
+        run: mvn --batch-mode test -Dtest="*Test" -DfailIfNoTests=false -DskipITs -DexcludedGroups=integration
