@@ -8,25 +8,25 @@ As migrations seguem o padrão `V<yyyyMMddHHmmss>__<descricao>.sql` e são gerad
 **Linux / macOS:**
 
 ```
-./scripts/create-migration.sh <descricao>
+./script/create-migration.sh <descricao>
 
 ```
 
-*(Na primeira vez, dê permissão de execução com `chmod +x scripts/create-migration.sh`.)*
+*(Na primeira vez, dê permissão de execução com `chmod +x script/create-migration.sh`.)*
 
 **Windows:**
 
 ```
-scripts\create-migration.bat <descricao>
+script\create-migration.bat <descricao>
 
 ```
 
 ## Exemplos
 
 ```
-./scripts/create-migration.sh create_table_user
-./scripts/create-migration.sh create_table_stock_item
-./scripts/create-migration.sh insert_parts_and_supplies_into_stock_item
+./script/create-migration.sh create_table_user
+./script/create-migration.sh create_table_stock_item
+./script/create-migration.sh insert_parts_and_supplies_into_stock_item
 
 ```
 
