@@ -38,8 +38,8 @@ public class Vehicle {
         return new Vehicle(null, plate, model, color, manufacturingYear);
     }
 
-    public Vehicle updateColor(String color){
-        return new Vehicle(this.id, this.plate, this.model, color, this.manufacturingYear);
+    public Vehicle update(String plate, String model, String color, Integer manufacturingYear){
+        return new Vehicle(this.id, plate, model, color, manufacturingYear);
     }
 
     public Long getId(){
