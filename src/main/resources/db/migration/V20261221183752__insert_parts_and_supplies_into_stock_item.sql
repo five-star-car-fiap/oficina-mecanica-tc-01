@@ -1,3 +1,5 @@
+-- Migration: V20261221183752__insert_parts_and_supplies_into_stock_item.sql
+-- Created at: 2026-12-21T18:37:52-03:00
 INSERT INTO stock_item (sku,
                         name,
                         item_type,
