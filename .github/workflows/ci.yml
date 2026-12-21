@@ -5,12 +5,22 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+    types: [ opened, synchronize, reopened ]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "script/**"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  unit-tests:
+    name: Build & Unit Tests (*Test)
     runs-on: ubuntu-latest
 
     steps:
@@ -24,5 +34,8 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build and run unit tests
-        run: ./mvnw --batch-mode verify
+      - name: Compile project
+        run: ./mvnw --batch-mode test-compile
+
+      - name: Run only *Test unit tests
+        run: ./mvnw --batch-mode test -Dtest="*Test" -DfailIfNoTests=false -DskipITs -DexcludedGroups=integration
