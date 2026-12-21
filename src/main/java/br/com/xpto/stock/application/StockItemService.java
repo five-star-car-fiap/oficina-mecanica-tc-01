@@ -36,4 +36,9 @@ public class StockItemService {
     StockItemJpaEntity savedEntity = repository.save(persistenceMapper.toEntity(item));
     return persistenceMapper.toDomain(savedEntity);
   }
+
+  @Transactional
+  public boolean existsBySku(String sku) {
+    return repository.existsBySku(sku);
+  }
 }

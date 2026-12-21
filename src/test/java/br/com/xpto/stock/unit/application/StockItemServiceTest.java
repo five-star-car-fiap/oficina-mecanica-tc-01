@@ -1,0 +1,145 @@
+package br.com.xpto.stock.unit.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+
+import br.com.xpto.stock.application.CreateStockItemCommand;
+import br.com.xpto.stock.application.StockItemService;
+import br.com.xpto.stock.domain.StockItem;
+import br.com.xpto.stock.domain.StockItemMeasureUnit;
+import br.com.xpto.stock.domain.StockItemType;
+import br.com.xpto.stock.persistence.StockItemJpaEntity;
+import br.com.xpto.stock.persistence.StockItemJpaRepository;
+import br.com.xpto.stock.persistence.StockItemPersistenceMapper;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("StockItemService - Unit Tests")
+class StockItemServiceTest {
+
+  @Mock private StockItemJpaRepository repository;
+
+  @Mock private StockItemPersistenceMapper persistenceMapper;
+
+  @InjectMocks private StockItemService service;
+
+  @Test
+  @DisplayName("Should create and persist stock item in expected mapper and repository order")
+  void shouldCreateAndPersistStockItem() {
+    // Given
+    CreateStockItemCommand command =
+        new CreateStockItemCommand(
+            "TECFIL-PSL55-PART",
+            "Engine oil filter",
+            StockItemType.PART,
+            StockItemMeasureUnit.UNIT,
+            new BigDecimal("30.000"),
+            new BigDecimal("48.90"));
+
+    StockItemJpaEntity entityToSave = new StockItemJpaEntity();
+    StockItemJpaEntity savedEntity = new StockItemJpaEntity();
+    LocalDateTime timestamp = LocalDateTime.of(2026, 12, 19, 18, 0, 0);
+    StockItem expectedDomain =
+        new StockItem.Builder()
+            .id(1L)
+            .sku("TECFIL-PSL55-PART")
+            .name("Engine oil filter")
+            .stockItemType(StockItemType.PART)
+            .stockItemMeasureUnit(StockItemMeasureUnit.UNIT)
+            .totalBalance(new BigDecimal("30.000"))
+            .reservedBalance(BigDecimal.ZERO)
+            .unitPrice(new BigDecimal("48.90"))
+            .createdAt(timestamp)
+            .updatedAt(timestamp)
+            .build();
+
+    given(persistenceMapper.toEntity(any(StockItem.class))).willReturn(entityToSave);
+    given(repository.save(entityToSave)).willReturn(savedEntity);
+    given(persistenceMapper.toDomain(savedEntity)).willReturn(expectedDomain);
+
+    // When
+    StockItem result = service.create(command);
+
+    // Then
+    assertThat(result).isSameAs(expectedDomain);
+
+    ArgumentCaptor<StockItem> itemCaptor = ArgumentCaptor.forClass(StockItem.class);
+    InOrder order = inOrder(persistenceMapper, repository);
+    order.verify(persistenceMapper).toEntity(itemCaptor.capture());
+    order.verify(repository).save(entityToSave);
+    order.verify(persistenceMapper).toDomain(savedEntity);
+
+    StockItem createdItem = itemCaptor.getValue();
+    assertThat(createdItem.sku()).isEqualTo("TECFIL-PSL55-PART");
+    assertThat(createdItem.name()).isEqualTo("Engine oil filter");
+    assertThat(createdItem.stockItemType()).isEqualTo(StockItemType.PART);
+    assertThat(createdItem.stockItemMeasureUnit()).isEqualTo(StockItemMeasureUnit.UNIT);
+    assertThat(createdItem.totalBalance()).isEqualByComparingTo("30.000");
+    assertThat(createdItem.reservedBalance()).isEqualByComparingTo("0.000");
+    assertThat(createdItem.unitPrice()).isEqualByComparingTo("48.90");
+  }
+
+  @Test
+  @DisplayName("Should not persist when command has an invalid SKU")
+  void shouldNotPersistWhenCommandHasInvalidSku() {
+    // Given
+    CreateStockItemCommand invalidCommand =
+        new CreateStockItemCommand(
+            "INVALID-SKU",
+            "Engine oil filter",
+            StockItemType.PART,
+            StockItemMeasureUnit.UNIT,
+            new BigDecimal("10.000"),
+            new BigDecimal("20.00"));
+
+    // When / Then
+    assertThatThrownBy(() -> service.create(invalidCommand))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    then(persistenceMapper).should(never()).toEntity(any());
+    then(repository).should(never()).save(any());
+    then(persistenceMapper).should(never()).toDomain(any());
+  }
+
+  @Test
+  @DisplayName("Should return true when SKU already exists in repository")
+  void shouldReturnTrueWhenSkuExists() {
+    // Given
+    given(repository.existsBySku("TECFIL-PSL55-PART")).willReturn(true);
+
+    // When
+    boolean exists = service.existsBySku("TECFIL-PSL55-PART");
+
+    // Then
+    assertThat(exists).isTrue();
+    then(repository).should().existsBySku("TECFIL-PSL55-PART");
+  }
+
+  @Test
+  @DisplayName("Should return false when SKU does not exist in repository")
+  void shouldReturnFalseWhenSkuDoesNotExist() {
+    // Given
+    given(repository.existsBySku("BOSCH-F026407222-SUPPLY")).willReturn(false);
+
+    // When
+    boolean exists = service.existsBySku("BOSCH-F026407222-SUPPLY");
+
+    // Then
+    assertThat(exists).isFalse();
+    then(repository).should().existsBySku("BOSCH-F026407222-SUPPLY");
+  }
+}

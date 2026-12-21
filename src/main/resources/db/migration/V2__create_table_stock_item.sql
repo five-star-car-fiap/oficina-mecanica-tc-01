@@ -1,7 +1,7 @@
 CREATE TABLE stock_item
 (
     id               BIGINT AUTO_INCREMENT PRIMARY KEY,
-    sku              VARCHAR(255)                        NOT NULL UNIQUE,
+    sku              VARCHAR(40)                         NOT NULL UNIQUE,
     name             VARCHAR(255)                        NOT NULL,
     item_type        ENUM ('PART', 'SUPPLY')             NOT NULL,
     measure_unit     ENUM ('KG', 'G', 'ML', 'L', 'UNIT') NOT NULL,
