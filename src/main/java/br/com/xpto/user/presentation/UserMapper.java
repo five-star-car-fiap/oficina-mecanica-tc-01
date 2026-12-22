@@ -15,20 +15,20 @@ public class UserMapper {
         user.name(),
         user.cpf(),
         user.cnpj(),
-        toResponse(user.contact()),
-        toResponse(user.address()),
+            toContactResponse(user.contact()),
+            toAddressResponse(user.address()),
         user.createdAt(),
         user.updatedAt());
   }
 
-  private ContactResponse toResponse(Contact contact) {
+  private ContactResponse toContactResponse(Contact contact) {
     if (contact == null) {
       return null;
     }
     return new ContactResponse(contact.phone(), contact.email());
   }
 
-  private AddressResponse toResponse(Address address) {
+  private AddressResponse toAddressResponse(Address address) {
     if (address == null) {
       return null;
     }
@@ -47,15 +47,15 @@ public class UserMapper {
         request.name(),
         request.cpf(),
         request.cnpj(),
-        toCommand(request.contact()),
-        toCommand(request.address()));
+            toContactCommand(request.contact()),
+            toAddressCommand(request.address()));
   }
 
-  private Contact toCommand(ContactRequest request) {
+  private Contact toContactCommand(ContactRequest request) {
     return new Contact(request.phone(), request.email());
   }
 
-  private Address toCommand(AddressRequest request) {
+  private Address toAddressCommand(AddressRequest request) {
     return new Address(
         request.street(),
         request.number(),
