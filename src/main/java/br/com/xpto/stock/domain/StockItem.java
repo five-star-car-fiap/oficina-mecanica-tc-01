@@ -1,20 +1,24 @@
 package br.com.xpto.stock.domain;
 
+import br.com.xpto.stock.utils.SkuValidator;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-public record StockItem(
-    Long id,
-    String sku,
-    String name,
-    StockItemType stockItemType,
-    StockItemMeasureUnit stockItemMeasureUnit,
-    BigDecimal totalBalance,
-    BigDecimal reservedBalance,
-    BigDecimal unitPrice,
-    LocalDateTime createdAt,
-    LocalDateTime updatedAt) {
+public class StockItem {
+  private Long id;
+  private String sku;
+  private String name;
+  private StockItemType stockItemType;
+  private StockItemMeasureUnit stockItemMeasureUnit;
+  private BigDecimal totalBalance;
+  private BigDecimal reservedBalance;
+  private BigDecimal unitPrice;
+  private LocalDateTime createdAt;
+  private LocalDateTime updatedAt;
+
+  public StockItem() {}
+
   public StockItem(
       Long id,
       String sku,
@@ -27,7 +31,7 @@ public record StockItem(
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {
     this.id = id;
-    this.sku = sku;
+    this.sku = SkuValidator.validate(sku);
     this.name = validateName(name);
     this.stockItemType = Objects.requireNonNull(stockItemType, "stockItemType is required");
     this.stockItemMeasureUnit =
@@ -67,6 +71,46 @@ public record StockItem(
 
   public BigDecimal availableBalance() {
     return totalBalance.subtract(reservedBalance);
+  }
+
+  public Long id() {
+    return id;
+  }
+
+  public String sku() {
+    return sku;
+  }
+
+  public String name() {
+    return name;
+  }
+
+  public StockItemType stockItemType() {
+    return stockItemType;
+  }
+
+  public StockItemMeasureUnit stockItemMeasureUnit() {
+    return stockItemMeasureUnit;
+  }
+
+  public BigDecimal totalBalance() {
+    return totalBalance;
+  }
+
+  public BigDecimal reservedBalance() {
+    return reservedBalance;
+  }
+
+  public BigDecimal unitPrice() {
+    return unitPrice;
+  }
+
+  public LocalDateTime createdAt() {
+    return createdAt;
+  }
+
+  public LocalDateTime updatedAt() {
+    return updatedAt;
   }
 
   private static String validateName(String value) {

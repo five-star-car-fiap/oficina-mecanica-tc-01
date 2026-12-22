@@ -1,7 +1,9 @@
+-- Migration: V20261221183710__create_table_stock_item.sql
+-- Created at: 2026-12-21T18:37:10-03:00
 CREATE TABLE stock_item
 (
     id               BIGINT AUTO_INCREMENT PRIMARY KEY,
-    sku              VARCHAR(255)                        NOT NULL UNIQUE,
+    sku              VARCHAR(40)                         NOT NULL UNIQUE,
     name             VARCHAR(255)                        NOT NULL,
     item_type        ENUM ('PART', 'SUPPLY')             NOT NULL,
     measure_unit     ENUM ('KG', 'G', 'ML', 'L', 'UNIT') NOT NULL,

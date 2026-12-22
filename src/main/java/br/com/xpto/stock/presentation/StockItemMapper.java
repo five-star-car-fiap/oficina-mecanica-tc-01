@@ -23,6 +23,7 @@ public class StockItemMapper {
   public StockItemResponse toResponse(StockItem item) {
     return new StockItemResponse(
         item.id(),
+        item.sku(),
         item.name(),
         item.stockItemType().toString(),
         item.stockItemMeasureUnit().toString(),
