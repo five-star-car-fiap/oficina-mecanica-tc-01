@@ -14,21 +14,21 @@ public class UserJpaPersistenceMapper {
         .name(entity.getName())
         .cpf(entity.getCpf())
         .cnpj(entity.getCnpj())
-        .contact(toDomain(entity.getContact()))
-        .address(toDomain(entity.getAddress()))
+        .contact(toContactDomain(entity.getContact()))
+        .address(toAddressDomain(entity.getAddress()))
         .createdAt(entity.getCreatedAt())
         .updatedAt(entity.getUpdatedAt())
         .build();
   }
 
-  private Contact toDomain(ContactJpaEmbeddable contact) {
+  private Contact toContactDomain(ContactJpaEmbeddable contact) {
     if (contact == null) {
       return null;
     }
     return new Contact(contact.getPhone(), contact.getEmail());
   }
 
-  private Address toDomain(AddressJpaEmbeddable address) {
+  private Address toAddressDomain(AddressJpaEmbeddable address) {
     if (address == null) {
       return null;
     }
@@ -48,21 +48,21 @@ public class UserJpaPersistenceMapper {
         .name(user.name())
         .cpf(user.cpf())
         .cnpj(user.cnpj())
-        .contact(toEntity(user.contact()))
-        .address(toEntity(user.address()))
+        .contact(toContactEntity(user.contact()))
+        .address(toAddressEntity(user.address()))
         .createdAt(user.createdAt())
         .updatedAt(user.updatedAt())
         .build();
   }
 
-  private ContactJpaEmbeddable toEntity(Contact contact) {
+  private ContactJpaEmbeddable toContactEntity(Contact contact) {
     if (contact == null) {
       return null;
     }
     return new ContactJpaEmbeddable(contact.email(), contact.phone());
   }
 
-  private AddressJpaEmbeddable toEntity(Address address) {
+  private AddressJpaEmbeddable toAddressEntity(Address address) {
     if (address == null) {
       return null;
     }
