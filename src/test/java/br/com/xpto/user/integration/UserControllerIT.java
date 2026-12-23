@@ -1,0 +1,582 @@
+package br.com.xpto.user.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import br.com.xpto.shared.presentation.ApiResponse;
+import br.com.xpto.shared.presentation.ApiResponse.ApiError;
+import br.com.xpto.shared.presentation.ApiResponse.FieldError;
+import br.com.xpto.user.domain.State;
+import br.com.xpto.user.presentation.AddressRequest;
+import br.com.xpto.user.presentation.ContactRequest;
+import br.com.xpto.user.presentation.ContactResponse;
+import br.com.xpto.user.presentation.CreateUserRequest;
+import br.com.xpto.user.presentation.UserResponse;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+public class UserControllerIT {
+
+  @Autowired private TestRestTemplate restTemplate;
+
+  @Autowired private ObjectMapper objectMapper;
+
+  private static final ParameterizedTypeReference<ApiResponse<UserResponse>> SUCCESS_RESPONSE =
+      new ParameterizedTypeReference<>() {};
+
+  private static final ParameterizedTypeReference<ApiResponse<Void>> ERROR_RESPONSE =
+      new ParameterizedTypeReference<>() {};
+
+  private UserResponse assertSuccess(
+      ResponseEntity<ApiResponse<UserResponse>> response, HttpStatus status) {
+    assertThat(response.getStatusCode()).isEqualTo(status);
+    final var body = response.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.error()).isNull();
+    assertThat(body.data()).isNotNull();
+    return body.data();
+  }
+
+  private ApiError assertError(
+      ResponseEntity<ApiResponse<Void>> response, HttpStatus status, String message) {
+    assertThat(response.getStatusCode()).isEqualTo(status);
+    final var body = response.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.data()).isNull();
+    assertThat(body.error()).isNotNull();
+    assertThat(body.error().timestamp()).isNotNull();
+    assertThat(body.error().message()).isEqualTo(message);
+    return body.error();
+  }
+
+  private final ContactRequest contact =
+      new ContactRequest("11987654321", "natasha.romanoff@example.com");
+
+  private final AddressRequest address =
+      new AddressRequest(
+          "Avenida dos Vingadores",
+          "616",
+          "Torre dos Vingadores",
+          "05417000",
+          "Pinheiros",
+          "São Paulo",
+          State.SP);
+
+  private CreateUserRequest individualRequest() {
+    return new CreateUserRequest("Natasha Romanoff", "52998224725", null, contact, address);
+  }
+
+  @Test
+  @DisplayName("Should return 200 and the user for an existing ID")
+  void shouldReturnUserWhenSearchingByValidId() {
+    // Given
+    final var uri = "/v1/users/{id}";
+    final var id = 1L;
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, id);
+
+    // Then
+    final var user = assertSuccess(response, HttpStatus.OK);
+    assertThat(user.id()).isEqualTo(1L);
+    assertThat(user.contact().phone()).isEqualTo("11900000021");
+    assertThat(user.createdAt()).isNotNull();
+    assertThat(user.name()).isEqualTo("Steve Rogers");
+    assertThat(user.address().zipCode()).isEqualTo("05417000");
+    assertThat(user.address().state()).isEqualTo(State.SP);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "6, Vila D'Ávila, São Paulo, 12",
+    "8, Centro, Ji-Paraná, 90",
+    "10, Santo Antônio, Recife, 123456"
+  })
+  @DisplayName("Should preserve address fields when looking up a user by ID")
+  void shouldPreserveAddressWhenSearchingById(
+      long id, String neighborhood, String city, String number) {
+    // Given
+    final var uri = "/v1/users/{id}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, id);
+
+    // Then
+    final var user = assertSuccess(response, HttpStatus.OK);
+    final var address = user.address();
+    assertThat(address.neighborhood()).isEqualTo(neighborhood);
+    assertThat(address.city()).isEqualTo(city);
+    assertThat(address.number()).isEqualTo(number);
+  }
+
+  @Test
+  @DisplayName("Should return 404 for an unknown user ID")
+  void shouldReturnError404WhenSearchingByNonExistentId() {
+    // Given
+    final var id = 999L;
+    final var uri = "/v1/users/{id}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE, id);
+
+    // Then
+    final var error =
+        assertError(response, HttpStatus.NOT_FOUND, "User with ID %d was not found.".formatted(id));
+    assertThat(error.fields()).isNull();
+  }
+
+  @Test
+  @DisplayName("Should return 400 when a blank ID converts to null")
+  void shouldReturnBadRequestWhenBlankIdConvertsToNull() {
+    // Given
+    final var uri = "/v1/users/{id}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, JsonNode.class, " ");
+
+    // Then
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(response.getBody().required("status").asInt()).isEqualTo(400);
+    assertThat(response.getBody().required("error").asText()).isEqualTo("Bad Request");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "-1, Invalid data., User ID must be positive.",
+    "0, Invalid data., User ID must be positive.",
+    "1.5, Invalid parameter., Invalid parameter type.",
+    "9223372036854775808, Invalid parameter., Invalid parameter type.",
+    "'abc', Invalid parameter., Invalid parameter type."
+  })
+  @DisplayName("Should return 400 for an invalid user ID")
+  void shouldReturnError400WhenSearchingByInvalidId(
+      String id, String expectedSummary, String expectedMessage) {
+    // Given
+    final var uri = "/v1/users/{id}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE, id);
+
+    // Then
+    final var error = assertError(response, HttpStatus.BAD_REQUEST, expectedSummary);
+    assertThat(error.fields()).containsExactly(new FieldError("id", expectedMessage));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "49628173022, Steve Rogers, 124, Apto 32",
+    "49628173103, Bruce Banner, 203,",
+    "49628173294, Wanda Maximoff, 17A,",
+    "49628173375, Sam Wilson, S/N, Km 4",
+    "49628173456, T'Challa Udaku, 8, Casa 2"
+  })
+  @DisplayName("Should return 200 and the individual for an existing CPF")
+  void shouldReturnUserWhenSearchingByValidCpf(
+      String cpf, String name, String number, String complement) {
+    // Given
+    final var uri = "/v1/users?cpf={cpf}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, cpf);
+
+    // Then
+    final var user = assertSuccess(response, HttpStatus.OK);
+    assertThat(user.name()).isEqualTo(name);
+    assertThat(user.cnpj()).isNull();
+    assertThat(user.address().number()).isEqualTo(number);
+    assertThat(user.address().complement()).isEqualTo(complement);
+    assertThat(user.cpf()).isEqualTo(cpf);
+  }
+
+  @Test
+  @DisplayName("Should return 404 for an unknown CPF")
+  void shouldReturnError404WhenSearchingByNotExistCpf() {
+    // Given
+    final var cpf = "12345678909";
+    final var uri = "/v1/users?cpf={cpf}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE, cpf);
+
+    // Then
+    final var error =
+        assertError(
+            response, HttpStatus.NOT_FOUND, "User with CPF %s was not found.".formatted(cpf));
+    assertThat(error.fields()).isNull();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "abc,Invalid CPF.",
+    "123, Invalid CPF.",
+    "12345678900, Invalid CPF.",
+    "'', CPF is required.",
+    "' ', CPF is required."
+  })
+  @DisplayName("Should return 400 for an invalid CPF")
+  void shouldReturnError400WhenSearchingByInvalidCpf(String cpf, String expectedMessage) {
+    // Given
+    final var uri = "/v1/users?cpf={cpf}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE, cpf);
+
+    // Then
+    final var error = assertError(response, HttpStatus.BAD_REQUEST, "Invalid data.");
+    assertThat(error.fields()).contains(new FieldError("cpf", expectedMessage));
+  }
+
+  @Test
+  @DisplayName("Should return 400 when both CPF and CNPJ are supplied for lookup")
+  void shouldRejectSimultaneousCpfAndCnpj() {
+    // Given
+    final var uri = "/v1/users?cpf=49628173022&cnpj=64257031000105";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, JsonNode.class);
+
+    // Then
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "64257031000105, Tony Stark Indústrias Ltda, 4132340022, tony.stark@example.com",
+    "64257032000150, Clint Barton Treinamentos Ltda, 51900000024, clint.barton+arco@example.com",
+    "64257033000102, Thor Odinson Energia Ltda, 11900000026, thor.odinson@example.com",
+    "64257034000149, Scott Lang Tecnologia Ltda, 69900000028, scott.lang@example.com",
+    "64257035000193, Carol Danvers Aviação Ltda, 81900000030, carol.danvers@example.com"
+  })
+  @DisplayName("Should return 200 and the company for an existing CNPJ")
+  void shouldReturnUserWhenSearchingByValidCnpj(
+      String cnpj, String name, String phone, String email) {
+    // Given
+    final var uri = "/v1/users?cnpj={cnpj}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, cnpj);
+
+    // Then
+    final var user = assertSuccess(response, HttpStatus.OK);
+    assertThat(user.name()).isEqualTo(name);
+    assertThat(user.cpf()).isNull();
+    assertThat(user.contact()).isEqualTo(new ContactResponse(phone, email));
+    assertThat(user.cnpj()).isEqualTo(cnpj);
+  }
+
+  @Test
+  @DisplayName("Should return 404 for an unknown CNPJ")
+  void shouldReturnError404WhenSearchingByNotExistCnpj() {
+    // Given
+    final var cnpj = "12345678000195";
+    final var uri = "/v1/users?cnpj={cnpj}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE, cnpj);
+
+    // Then
+    final var error =
+        assertError(
+            response, HttpStatus.NOT_FOUND, "User with CNPJ %s was not found.".formatted(cnpj));
+    assertThat(error.fields()).isNull();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "abc,Invalid CNPJ.",
+    "123, Invalid CNPJ.",
+    "12345678000199, Invalid CNPJ.",
+    "'', CNPJ is required.",
+    "' ', CNPJ is required."
+  })
+  @DisplayName("Should return 400 for an invalid CNPJ")
+  void shouldReturnError400WhenSearchingByInvalidCnpj(String cnpj, String expectedMessage) {
+    // Given
+    final var uri = "/v1/users?cnpj={cnpj}";
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE, cnpj);
+
+    // Then
+    final var error = assertError(response, HttpStatus.BAD_REQUEST, "Invalid data.");
+    assertThat(error.fields()).contains(new FieldError("cnpj", expectedMessage));
+  }
+
+  @Test
+  @DisplayName("Should create an individual, return 201 and allow lookup by CPF")
+  void shouldCreateIndividualAndFindItByCpf() {
+    // Given
+    final var uri = "/v1/users";
+    final var individual = individualRequest();
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            uri, HttpMethod.POST, new HttpEntity<>(individual), SUCCESS_RESPONSE);
+    final var lookup =
+        restTemplate.exchange(
+            "/v1/users?cpf={cpf}",
+            HttpMethod.GET,
+            HttpEntity.EMPTY,
+            SUCCESS_RESPONSE,
+            individual.cpf());
+
+    // Then
+    final var created = assertSuccess(response, HttpStatus.CREATED);
+    assertThat(created.id()).isPositive();
+    assertThat(created.createdAt()).isNotNull();
+    assertThat(response.getHeaders().getLocation().getPath())
+        .isEqualTo("/v1/users/" + created.id());
+    assertThat(created.name()).isEqualTo(individual.name());
+    assertThat(created.cpf()).isEqualTo(individual.cpf());
+    assertThat(created.cnpj()).isNull();
+    assertThat(created.contact().phone()).isEqualTo(individual.contact().phone());
+    assertThat(created.contact().email()).isEqualTo(individual.contact().email());
+    final var found = assertSuccess(lookup, HttpStatus.OK);
+    assertThat(found).isEqualTo(created);
+  }
+
+  @Test
+  @DisplayName("Should create a company, return 201 and allow lookup by CNPJ")
+  void shouldCreateCompanyAndFindItByCnpj() {
+    // Given
+    final var uri = "/v1/users";
+    final var company =
+        new CreateUserRequest(
+            "Pepper Potts Tecnologia Ltda",
+            null,
+            "64257036000138",
+            new ContactRequest("11987654322", "pepper.potts@example.com"),
+            address);
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(company), SUCCESS_RESPONSE);
+    final var lookup =
+        restTemplate.exchange(
+            "/v1/users?cnpj={cnpj}",
+            HttpMethod.GET,
+            HttpEntity.EMPTY,
+            SUCCESS_RESPONSE,
+            company.cnpj());
+
+    // Then
+    final var created = assertSuccess(response, HttpStatus.CREATED);
+    assertThat(created.id()).isPositive();
+    assertThat(created.createdAt()).isNotNull();
+    assertThat(response.getHeaders().getLocation().getPath())
+        .isEqualTo("/v1/users/" + created.id());
+    assertThat(created.name()).isEqualTo(company.name());
+    assertThat(created.cpf()).isNull();
+    assertThat(created.cnpj()).isEqualTo(company.cnpj());
+    assertThat(created.contact().phone()).isEqualTo(company.contact().phone());
+    assertThat(created.contact().email()).isEqualTo(company.contact().email());
+    final var found = assertSuccess(lookup, HttpStatus.OK);
+    assertThat(found).isEqualTo(created);
+  }
+
+  @ParameterizedTest(name = "Duplicate {0} returns HTTP 409")
+  @CsvSource({
+    "cpf, 49628173022, , 11987654323, vision@example.com",
+    "cnpj, , 64257031000105, 11987654323, vision@example.com",
+    "phone, 49628173537, , 11900000021, vision@example.com",
+    "email, 49628173537, , 11987654323, steve.rogers@example.com"
+  })
+  @DisplayName("Should return 409 when a unique user field is already in use")
+  void shouldRejectDuplicateRegistration(
+      String field, String cpf, String cnpj, String phone, String email) {
+    // Given
+    final var uri = "/v1/users";
+    final var request =
+        new CreateUserRequest(
+            "Vision Westview", cpf, cnpj, new ContactRequest(phone, email), address);
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(request), ERROR_RESPONSE);
+
+    // Then
+    assertError(response, HttpStatus.CONFLICT, "A unique value is already in use.");
+  }
+
+  @Test
+  @DisplayName("Should return 400 with all validation errors including repeated fields")
+  void shouldReturnAllValidationsIncludingRepeatedFields() {
+    // Given
+    final var uri = "/v1/users";
+    ObjectNode body = objectMapper.valueToTree(individualRequest());
+    body.remove("cpf");
+    body.withObject("/contact").put("phone", "").put("email", "invalid");
+    body.withObject("/address").put("zipCode", "123");
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+    // Then
+    final var error = assertError(response, HttpStatus.BAD_REQUEST, "Invalid data.");
+    assertThat(error.fields())
+        .containsExactlyInAnyOrder(
+            new FieldError("documentValid", "Either CPF or CNPJ must be provided, but not both."),
+            new FieldError("contact.phone", "Phone is required."),
+            new FieldError("contact.phone", "Invalid phone."),
+            new FieldError("contact.email", "Invalid email."),
+            new FieldError("address.zipCode", "Invalid zip code."));
+  }
+
+  @Test
+  @DisplayName("Should return 400 when creating a user with both CPF and CNPJ")
+  void shouldRejectRegistrationWithBothDocuments() {
+    // Given
+    final var uri = "/v1/users";
+    ObjectNode body = objectMapper.valueToTree(individualRequest());
+    body.put("cnpj", "64257036000138");
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(
+        response,
+        "Invalid data.",
+        "documentValid",
+        "Either CPF or CNPJ must be provided, but not both.");
+  }
+
+  @Test
+  @DisplayName("Should return 400 for an unknown state")
+  void shouldRejectUnknownState() {
+    // Given
+    final var uri = "/v1/users";
+    ObjectNode body = objectMapper.valueToTree(individualRequest());
+    body.withObject("/address").put("state", "XX");
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(response, "Invalid request body.", "state", "Invalid value XX.");
+  }
+
+  @Test
+  @DisplayName("Should return 400 when the state is missing")
+  void shouldReturnBadRequestWhenStateIsOmittedFromJson() {
+    // Given
+    final var uri = "/v1/users";
+    ObjectNode body = objectMapper.valueToTree(individualRequest());
+    body.withObject("/address").remove("state");
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(response, "Invalid data.", "address.state", "State is required.");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "'', Malformed or unreadable JSON request body.",
+    "'null', Malformed or unreadable JSON request body.",
+    "'[]', Invalid JSON structure for the expected payload."
+  })
+  @DisplayName("Should return 400 without field errors for a missing or incompatible JSON body")
+  void shouldRejectInvalidRootBody(String json, String expectedMessage) {
+    // Given
+    final var request = jsonRequest(json);
+
+    // When
+    final var response =
+        restTemplate.exchange("/v1/users", HttpMethod.POST, request, ERROR_RESPONSE);
+
+    // Then
+    final var error = assertError(response, HttpStatus.BAD_REQUEST, expectedMessage);
+    assertThat(error.fields()).isNull();
+  }
+
+  @Test
+  @DisplayName("Should report the line and column of a JSON syntax error")
+  void shouldRejectMalformedJson() {
+    // Given
+    final var request = jsonRequest("{\n  \"name\": }");
+
+    // When
+    final var response =
+        restTemplate.exchange("/v1/users", HttpMethod.POST, request, ERROR_RESPONSE);
+
+    // Then
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    final var body = response.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.data()).isNull();
+    assertThat(body.error()).isNotNull();
+    assertThat(body.error().timestamp()).isNotNull();
+    assertThat(body.error().message())
+        .matches("JSON syntax error at line 2, column [1-9][0-9]*\\.");
+    assertThat(body.error().fields()).isNull();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "'{\"contact\":[]}', contact",
+    "'{\"address\":false}', address",
+    "'{\"contact\":{\"email\":{}}}', email",
+    "'{\"address\":{\"zipCode\":[]}}', zipCode"
+  })
+  @DisplayName("Should return 400 and identify the field with an incompatible JSON type")
+  void shouldRejectUnexpectedFieldType(String json, String field) {
+    // Given
+    final var request = jsonRequest(json);
+
+    // When
+    final var response =
+        restTemplate.exchange("/v1/users", HttpMethod.POST, request, ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(response, "Invalid request body.", field, "Missing or invalid value.");
+  }
+
+  private HttpEntity<String> jsonRequest(String json) {
+    final var headers = new HttpHeaders();
+    headers.setContentType(MediaType.APPLICATION_JSON);
+    return new HttpEntity<>(json, headers);
+  }
+
+  private void assertBadRequest(
+      ResponseEntity<ApiResponse<Void>> response, String summary, String field, String message) {
+    final var error = assertError(response, HttpStatus.BAD_REQUEST, summary);
+    assertThat(error.fields()).containsExactly(new FieldError(field, message));
+  }
+}
