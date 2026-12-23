@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.com.xpto.shared.handler.GlobalExceptionHandler;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
@@ -29,17 +30,17 @@ class GlobalExceptionHandlerMvcTest {
   void shouldReturnFieldErrorsForInvalidBody() throws Exception {
     mvc.perform(post("/check").contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.status").value("BAD_REQUEST"))
-        .andExpect(jsonPath("$.validations[0].field").value("name"))
-        .andExpect(jsonPath("$.validations[0].message").value("Name is required."));
+        .andExpect(jsonPath("$.error.timestamp").exists())
+        .andExpect(jsonPath("$.error.fields[0].field").value("name"))
+        .andExpect(jsonPath("$.error.fields[0].message").value("Name is required."));
   }
 
   @Test
   void shouldReturnParameterErrorsForBlankName() throws Exception {
     mvc.perform(get("/check").param("name", " "))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.validations[0].field").value("name"))
-        .andExpect(jsonPath("$.validations[0].message").value("Name is required."));
+        .andExpect(jsonPath("$.error.fields[0].field").value("name"))
+        .andExpect(jsonPath("$.error.fields[0].message").value("Name is required."));
   }
 
   @ParameterizedTest
@@ -47,9 +48,9 @@ class GlobalExceptionHandlerMvcTest {
   void shouldRejectMalformedOrMissingBody(String body) throws Exception {
     mvc.perform(post("/check").contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.status").value("BAD_REQUEST"))
-        .andExpect(jsonPath("$.message").value("Invalid request body."))
-        .andExpect(jsonPath("$.validations").doesNotExist());
+        .andExpect(jsonPath("$.error.timestamp").exists())
+        .andExpect(jsonPath("$.error.message").value("Invalid request body."))
+        .andExpect(jsonPath("$.error.fields").doesNotExist());
   }
 
   record Input(@NotBlank(message = "Name is required.") String name) {}

@@ -129,7 +129,7 @@ public class StockControllerIT {
     assertThat(response.getBody().data()).isNull();
 
     final var body = response.getBody();
-    final var expectedErrorMessage = "Failed to create";
+    final var expectedErrorMessage = "Resource already exists.";
     final var expectedField = "sku";
     final var expectedFieldMessage = "exists on database";
     final var beforeRequest = LocalDateTime.now().minusSeconds(1);

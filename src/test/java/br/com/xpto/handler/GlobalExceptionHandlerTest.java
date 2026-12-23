@@ -2,6 +2,7 @@ package br.com.xpto.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.xpto.shared.handler.GlobalExceptionHandler;
 import java.sql.SQLIntegrityConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -15,8 +16,8 @@ class GlobalExceptionHandlerTest {
   void shouldHandleSpringDuplicateKey() {
     var response = handler.handleDataIntegrityViolation(new DuplicateKeyException("duplicate"));
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(response.getBody().getStatus()).isEqualTo(HttpStatus.CONFLICT);
-    assertThat(response.getBody().getMessage()).isEqualTo("A unique value is already in use.");
+    assertThat(response.getBody().error().timestamp()).isNotNull();
+    assertThat(response.getBody().error().message()).isEqualTo("A unique value is already in use.");
   }
 
   @Test
@@ -33,6 +34,6 @@ class GlobalExceptionHandlerTest {
     var error = new DataIntegrityViolationException("insert failed", cause);
     var response = handler.handleDataIntegrityViolation(error);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
-    assertThat(response.getBody().getMessage()).doesNotContain("foreign key");
+    assertThat(response.getBody().error().message()).doesNotContain("foreign key");
   }
 }

@@ -3,8 +3,8 @@ package br.com.xpto.user.presentation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import br.com.xpto.handler.ExceptionResponse;
-import br.com.xpto.handler.ValidationResponse;
+import br.com.xpto.shared.presentation.ApiResponse;
+import br.com.xpto.shared.presentation.ApiResponse.FieldError;
 import br.com.xpto.user.domain.State;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -72,10 +72,9 @@ public class UserControllerIT {
       assertEquals(HttpStatus.NOT_FOUND, responseGet.getStatusCode());
       assertThat(objectMapper.readTree(responseGet.getBody()).has("validations")).isFalse();
 
-      ExceptionResponse exceptionResponse =
-          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
-      assertThat(exceptionResponse.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
-      assertThat(exceptionResponse.getMessage())
+      ApiResponse<?> exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ApiResponse.class);
+      assertThat(exceptionResponse.error().message())
           .isEqualTo("User with ID %d was not found.".formatted(id));
     }
 
@@ -92,15 +91,14 @@ public class UserControllerIT {
         throws JsonProcessingException {
       ResponseEntity<String> responseGet =
           restTemplate.getForEntity("/v1/users/%s".formatted(id), String.class);
-      ExceptionResponse exceptionResponse =
-          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
+      ApiResponse<?> exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ApiResponse.class);
 
-      assertThat(exceptionResponse.getTimestamp()).isNotNull();
+      assertThat(exceptionResponse.error().timestamp()).isNotNull();
       assertThat(responseGet.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(exceptionResponse.getValidations())
-          .containsExactly(new ValidationResponse("id", expectedMessage));
-      assertThat(exceptionResponse.getMessage()).isEqualTo("Validation failed.");
-      assertThat(exceptionResponse.getStatus()).isEqualTo(responseGet.getStatusCode());
+      assertThat(exceptionResponse.error().fields())
+          .containsExactly(new FieldError("id", expectedMessage));
+      assertThat(exceptionResponse.error().message()).isEqualTo("Invalid data.");
     }
   }
 
@@ -137,10 +135,10 @@ public class UserControllerIT {
           restTemplate.getForEntity("/v1/users?cpf=%s".formatted(cpf), String.class);
       assertEquals(HttpStatus.NOT_FOUND, responseGet.getStatusCode());
 
-      ExceptionResponse exceptionResponse =
-          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
-      assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
-      assertThat(exceptionResponse.getMessage())
+      ApiResponse<?> exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ApiResponse.class);
+      assertThat(exceptionResponse).isInstanceOf(ApiResponse.class);
+      assertThat(exceptionResponse.error().message())
           .isEqualTo("User with CPF %s was not found.".formatted(cpf));
     }
 
@@ -156,16 +154,15 @@ public class UserControllerIT {
         throws JsonProcessingException {
       ResponseEntity<String> responseGet =
           restTemplate.getForEntity("/v1/users?cpf=%s".formatted(cpf), String.class);
-      ExceptionResponse exceptionResponse =
-          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
+      ApiResponse<?> exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ApiResponse.class);
 
-      assertThat(exceptionResponse.getTimestamp()).isNotNull();
-      assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
+      assertThat(exceptionResponse.error().timestamp()).isNotNull();
+      assertThat(exceptionResponse).isInstanceOf(ApiResponse.class);
       assertThat(responseGet.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(exceptionResponse.getValidations())
-          .contains(new ValidationResponse("cpf", expectedMessage));
-      assertThat(exceptionResponse.getMessage()).isEqualTo("Validation failed.");
-      assertThat(exceptionResponse.getStatus()).isEqualTo(responseGet.getStatusCode());
+      assertThat(exceptionResponse.error().fields())
+          .contains(new FieldError("cpf", expectedMessage));
+      assertThat(exceptionResponse.error().message()).isEqualTo("Invalid data.");
     }
   }
 
@@ -208,10 +205,10 @@ public class UserControllerIT {
           restTemplate.getForEntity("/v1/users?cnpj=%s".formatted(cnpj), String.class);
       assertEquals(HttpStatus.NOT_FOUND, responseGet.getStatusCode());
 
-      ExceptionResponse exceptionResponse =
-          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
-      assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
-      assertThat(exceptionResponse.getMessage())
+      ApiResponse<?> exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ApiResponse.class);
+      assertThat(exceptionResponse).isInstanceOf(ApiResponse.class);
+      assertThat(exceptionResponse.error().message())
           .isEqualTo("User with CNPJ %s was not found.".formatted(cnpj));
     }
 
@@ -227,16 +224,15 @@ public class UserControllerIT {
         throws JsonProcessingException {
       ResponseEntity<String> responseGet =
           restTemplate.getForEntity("/v1/users?cnpj=%s".formatted(cnpj), String.class);
-      ExceptionResponse exceptionResponse =
-          objectMapper.readValue(responseGet.getBody(), ExceptionResponse.class);
+      ApiResponse<?> exceptionResponse =
+          objectMapper.readValue(responseGet.getBody(), ApiResponse.class);
 
-      assertThat(exceptionResponse.getTimestamp()).isNotNull();
-      assertThat(exceptionResponse).isInstanceOf(ExceptionResponse.class);
+      assertThat(exceptionResponse.error().timestamp()).isNotNull();
+      assertThat(exceptionResponse).isInstanceOf(ApiResponse.class);
       assertThat(responseGet.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(exceptionResponse.getValidations())
-          .contains(new ValidationResponse("cnpj", expectedMessage));
-      assertThat(exceptionResponse.getMessage()).isEqualTo("Validation failed.");
-      assertThat(exceptionResponse.getStatus()).isEqualTo(responseGet.getStatusCode());
+      assertThat(exceptionResponse.error().fields())
+          .contains(new FieldError("cnpj", expectedMessage));
+      assertThat(exceptionResponse.error().message()).isEqualTo("Invalid data.");
     }
   }
 
@@ -330,12 +326,11 @@ public class UserControllerIT {
       var request =
           new CreateUserRequest(
               "Vision Westview", cpf, cnpj, new ContactRequest(phone, email), address);
-      var response = restTemplate.postForEntity("/v1/users", request, ExceptionResponse.class);
+      var response = restTemplate.postForEntity("/v1/users", request, ApiResponse.class);
 
       assertThat(response.getStatusCode()).as("Duplicate %s", field).isEqualTo(HttpStatus.CONFLICT);
       assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().getStatus()).isEqualTo(HttpStatus.CONFLICT);
-      assertThat(response.getBody().getMessage()).isEqualTo("A unique value is already in use.");
+      assertThat(response.getBody().error().message()).isEqualTo("A unique value is already in use.");
     }
 
     @Test
@@ -345,19 +340,19 @@ public class UserControllerIT {
       body.withObject("/contact").put("phone", "").put("email", "invalid");
       body.withObject("/address").put("zipCode", "123");
 
-      var response = restTemplate.postForEntity("/v1/users", body, ExceptionResponse.class);
+      var response = restTemplate.postForEntity("/v1/users", body, ApiResponse.class);
 
       assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
       assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().getMessage()).isEqualTo("Validation failed.");
-      assertThat(response.getBody().getValidations())
+      assertThat(response.getBody().error().message()).isEqualTo("Invalid data.");
+      assertThat(response.getBody().error().fields())
           .containsExactlyInAnyOrder(
-              new ValidationResponse(
+              new FieldError(
                   "documentValid", "Either CPF or CNPJ must be provided, but not both."),
-              new ValidationResponse("contact.phone", "Phone is required."),
-              new ValidationResponse("contact.phone", "Invalid phone."),
-              new ValidationResponse("contact.email", "Invalid email."),
-              new ValidationResponse("address.zipCode", "Invalid zip code."));
+              new FieldError("contact.phone", "Phone is required."),
+              new FieldError("contact.phone", "Invalid phone."),
+              new FieldError("contact.email", "Invalid email."),
+              new FieldError("address.zipCode", "Invalid zip code."));
     }
 
     @Test
@@ -375,12 +370,12 @@ public class UserControllerIT {
     }
 
     private void assertBadRequest(ObjectNode request, String message) {
-      var response = restTemplate.postForEntity("/v1/users", request, ExceptionResponse.class);
+      var response = restTemplate.postForEntity("/v1/users", request, ApiResponse.class);
       assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
       assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().getMessage()).isEqualTo("Validation failed.");
-      assertThat(response.getBody().getValidations())
-          .containsExactly(new ValidationResponse("address.state", message));
+      assertThat(response.getBody().error().message()).isEqualTo("Invalid data.");
+      assertThat(response.getBody().error().fields())
+          .containsExactly(new FieldError("address.state", message));
     }
   }
 }
