@@ -36,8 +36,21 @@ public class UserControllerIT {
 
   @Autowired private ObjectMapper objectMapper;
 
+  private static final ParameterizedTypeReference<ApiResponse<UserResponse>> SUCCESS_RESPONSE =
+      new ParameterizedTypeReference<>() {};
+
   private static final ParameterizedTypeReference<ApiResponse<Void>> ERROR_RESPONSE =
       new ParameterizedTypeReference<>() {};
+
+  private UserResponse assertSuccess(
+      ResponseEntity<ApiResponse<UserResponse>> response, HttpStatus status) {
+    assertThat(response.getStatusCode()).isEqualTo(status);
+    final var body = response.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.error()).isNull();
+    assertThat(body.data()).isNotNull();
+    return body.data();
+  }
 
   private ApiError assertError(
       ResponseEntity<ApiResponse<Void>> response, HttpStatus status, String message) {
@@ -56,11 +69,10 @@ public class UserControllerIT {
 
     @Test
     void shouldReturnUserWhenSearchingByValidId() throws JsonProcessingException {
-      ResponseEntity<String> responseGet = restTemplate.getForEntity("/v1/users/1", String.class);
-      assertEquals(HttpStatus.OK, responseGet.getStatusCode());
-
-      UserResponse user = objectMapper.readValue(responseGet.getBody(), UserResponse.class);
-      assertThat(user).isNotNull();
+      final var response =
+          restTemplate.exchange(
+              "/v1/users/1", HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE);
+      final var user = assertSuccess(response, HttpStatus.OK);
       assertThat(user.id()).isEqualTo(1L);
       assertThat(user.contact().phone()).isEqualTo("11900000021");
       assertThat(user.createdAt()).isNotNull();
@@ -77,11 +89,11 @@ public class UserControllerIT {
     })
     void shouldPreserveAddressWhenSearchingById(
         long id, String neighborhood, String city, String number) {
-      ResponseEntity<UserResponse> response =
-          restTemplate.getForEntity("/v1/users/{id}", UserResponse.class, id);
+      final var response =
+          restTemplate.exchange("/v1/users/{id}", HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, id);
 
       assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-      AddressResponse address = response.getBody().address();
+      AddressResponse address = assertSuccess(response, HttpStatus.OK).address();
       assertThat(address.neighborhood()).isEqualTo(neighborhood);
       assertThat(address.city()).isEqualTo(city);
       assertThat(address.number()).isEqualTo(number);
@@ -146,12 +158,10 @@ public class UserControllerIT {
     })
     void shouldReturnUserWhenSearchingByValidCpf(
         String cpf, String name, String number, String complement) throws JsonProcessingException {
-      ResponseEntity<String> responseGet =
-          restTemplate.getForEntity("/v1/users?cpf=%s".formatted(cpf), String.class);
-      assertEquals(HttpStatus.OK, responseGet.getStatusCode());
-
-      UserResponse user = objectMapper.readValue(responseGet.getBody(), UserResponse.class);
-      assertThat(user).isNotNull();
+      final var response =
+          restTemplate.exchange(
+              "/v1/users?cpf=%s".formatted(cpf), HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE);
+      final var user = assertSuccess(response, HttpStatus.OK);
       assertThat(user.name()).isEqualTo(name);
       assertThat(user.cnpj()).isNull();
       assertThat(user.address().number()).isEqualTo(number);
@@ -217,12 +227,10 @@ public class UserControllerIT {
     })
     void shouldReturnUserWhenSearchingByValidCnpj(
         String cnpj, String name, String phone, String email) throws JsonProcessingException {
-      ResponseEntity<String> responseGet =
-          restTemplate.getForEntity("/v1/users?cnpj=%s".formatted(cnpj), String.class);
-      assertEquals(HttpStatus.OK, responseGet.getStatusCode());
-
-      UserResponse user = objectMapper.readValue(responseGet.getBody(), UserResponse.class);
-      assertThat(user).isNotNull();
+      final var response =
+          restTemplate.exchange(
+              "/v1/users?cnpj=%s".formatted(cnpj), HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE);
+      final var user = assertSuccess(response, HttpStatus.OK);
       assertThat(user.name()).isEqualTo(name);
       assertThat(user.cpf()).isNull();
       assertThat(user.contact()).isEqualTo(new ContactResponse(phone, email));
@@ -291,12 +299,11 @@ public class UserControllerIT {
     void shouldCreateIndividualAndFindItByCpf() {
       CreateUserRequest individual = individualRequest();
 
-      ResponseEntity<UserResponse> response =
-          restTemplate.postForEntity("/v1/users", individual, UserResponse.class);
+      final var response =
+          restTemplate.exchange(
+              "/v1/users", HttpMethod.POST, new HttpEntity<>(individual), SUCCESS_RESPONSE);
 
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-      UserResponse created = response.getBody();
-      assertThat(created).isNotNull();
+      final var created = assertSuccess(response, HttpStatus.CREATED);
       assertThat(created.id()).isPositive();
       assertThat(created.createdAt()).isNotNull();
       assertThat(response.getHeaders().getLocation().getPath()).isEqualTo("/v1/users/" + created.id());
@@ -306,11 +313,11 @@ public class UserControllerIT {
       assertThat(created.contact().phone()).isEqualTo(individual.contact().phone());
       assertThat(created.contact().email()).isEqualTo(individual.contact().email());
 
-      ResponseEntity<UserResponse> lookup =
-          restTemplate.getForEntity("/v1/users?cpf={cpf}", UserResponse.class, individual.cpf());
+      final var lookup =
+          restTemplate.exchange(
+              "/v1/users?cpf={cpf}", HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, individual.cpf());
 
-      assertThat(lookup.getStatusCode()).isEqualTo(HttpStatus.OK);
-      assertThat(lookup.getBody()).isEqualTo(created);
+      assertThat(assertSuccess(lookup, HttpStatus.OK)).isEqualTo(created);
     }
 
     @Test
@@ -323,12 +330,11 @@ public class UserControllerIT {
               new ContactRequest("11987654322", "pepper.potts@example.com"),
               address);
 
-      ResponseEntity<UserResponse> response =
-          restTemplate.postForEntity("/v1/users", company, UserResponse.class);
+      final var response =
+          restTemplate.exchange(
+              "/v1/users", HttpMethod.POST, new HttpEntity<>(company), SUCCESS_RESPONSE);
 
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-      UserResponse created = response.getBody();
-      assertThat(created).isNotNull();
+      final var created = assertSuccess(response, HttpStatus.CREATED);
       assertThat(created.id()).isPositive();
       assertThat(created.createdAt()).isNotNull();
       assertThat(response.getHeaders().getLocation().getPath()).isEqualTo("/v1/users/" + created.id());
@@ -338,11 +344,11 @@ public class UserControllerIT {
       assertThat(created.contact().phone()).isEqualTo(company.contact().phone());
       assertThat(created.contact().email()).isEqualTo(company.contact().email());
 
-      ResponseEntity<UserResponse> lookup =
-          restTemplate.getForEntity("/v1/users?cnpj={cnpj}", UserResponse.class, company.cnpj());
+      final var lookup =
+          restTemplate.exchange(
+              "/v1/users?cnpj={cnpj}", HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, company.cnpj());
 
-      assertThat(lookup.getStatusCode()).isEqualTo(HttpStatus.OK);
-      assertThat(lookup.getBody()).isEqualTo(created);
+      assertThat(assertSuccess(lookup, HttpStatus.OK)).isEqualTo(created);
     }
 
     @ParameterizedTest(name = "Duplicate {0} returns HTTP 409")
