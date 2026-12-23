@@ -7,6 +7,7 @@ import br.com.xpto.shared.presentation.ApiResponse;
 import br.com.xpto.shared.presentation.ApiResponse.FieldError;
 import br.com.xpto.user.domain.State;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Nested;
@@ -78,17 +79,25 @@ public class UserControllerIT {
           .isEqualTo("User with ID %d was not found.".formatted(id));
     }
 
+    @Test
+    void shouldReturnBadRequestWhenBlankIdConvertsToNull() {
+      var response = restTemplate.getForEntity("/v1/users/{id}", JsonNode.class, " ");
+
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(response.getBody().required("status").asInt()).isEqualTo(400);
+      assertThat(response.getBody().required("error").asText()).isEqualTo("Bad Request");
+    }
+
     @ParameterizedTest
     @CsvSource({
-      "-1, User ID must be positive.",
-      "0, User ID must be positive.",
-      "1.5, User ID must be a valid integer.",
-      "9223372036854775808, User ID must be a valid integer.",
-      "'abc', User ID must be a valid integer.",
-      "' ', User ID must be a valid integer."
+      "-1, Invalid data., User ID must be positive.",
+      "0, Invalid data., User ID must be positive.",
+      "1.5, Invalid parameter., Invalid parameter type.",
+      "9223372036854775808, Invalid parameter., Invalid parameter type.",
+      "'abc', Invalid parameter., Invalid parameter type."
     })
-    void shouldReturnError400WhenSearchingByInvalidId(String id, String expectedMessage)
-        throws JsonProcessingException {
+    void shouldReturnError400WhenSearchingByInvalidId(
+        String id, String expectedSummary, String expectedMessage) throws JsonProcessingException {
       ResponseEntity<String> responseGet =
           restTemplate.getForEntity("/v1/users/%s".formatted(id), String.class);
       ApiResponse<?> exceptionResponse =
@@ -98,7 +107,7 @@ public class UserControllerIT {
       assertThat(responseGet.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
       assertThat(exceptionResponse.error().fields())
           .containsExactly(new FieldError("id", expectedMessage));
-      assertThat(exceptionResponse.error().message()).isEqualTo("Invalid data.");
+      assertThat(exceptionResponse.error().message()).isEqualTo(expectedSummary);
     }
   }
 

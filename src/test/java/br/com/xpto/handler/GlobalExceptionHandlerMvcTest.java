@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import br.com.xpto.shared.handler.GlobalExceptionHandler;
+import br.com.xpto.user.presentation.UserController;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,19 @@ class GlobalExceptionHandlerMvcTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.fields[0].field").value("name"))
         .andExpect(jsonPath("$.error.fields[0].message").value("Name is required."));
+  }
+
+  @Test
+  void shouldReturnFieldErrorForInvalidCpf() throws Exception {
+    MockMvcBuilders.standaloneSetup(new UserController(null, null))
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build()
+        .perform(get("/v1/users").param("cpf", "123"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.message").value("Invalid data."))
+        .andExpect(jsonPath("$.error.fields[0].field").value("cpf"))
+        .andExpect(jsonPath("$.error.fields[0].message").value("Invalid CPF."))
+        .andExpect(jsonPath("$.trace").doesNotExist());
   }
 
   @ParameterizedTest

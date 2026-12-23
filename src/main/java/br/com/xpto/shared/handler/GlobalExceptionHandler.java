@@ -13,7 +13,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.jdbc.support.SQLStateSQLExceptionTranslator;
-import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -72,9 +71,14 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error(ex.getMessage()));
   }
 
-  @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingPathVariableException.class})
-  public ResponseEntity<ApiResponse<Void>> handleInvalidUserId() {
-    return invalidField("id", "User ID must be a valid integer.");
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ApiResponse<Object>> handleTypeMismatch(
+      MethodArgumentTypeMismatchException ex) {
+    ApiResponse.FieldError fieldError =
+        new ApiResponse.FieldError(ex.getName(), "Invalid parameter type.");
+
+    return ResponseEntity.badRequest()
+        .body(ApiResponse.error("Invalid parameter.", List.of(fieldError)));
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
