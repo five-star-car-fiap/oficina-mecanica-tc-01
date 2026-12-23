@@ -9,12 +9,13 @@ import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.jdbc.support.SQLStateSQLExceptionTranslator;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -24,7 +25,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-  private final SQLStateSQLExceptionTranslator sqlTranslator = new SQLStateSQLExceptionTranslator();
+  private static final int MYSQL_DUPLICATE_ENTRY = 1062;
   private static final String DUPLICATE_MESSAGE = "A unique value is already in use.";
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -102,12 +103,34 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(DataIntegrityViolationException.class)
   public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(
       DataIntegrityViolationException ex) {
-    if (ex instanceof DuplicateKeyException
-        || (ex.getMostSpecificCause() instanceof SQLException sql
-            && sqlTranslator.translate("Persist record", null, sql) instanceof DuplicateKeyException)) {
-      return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(DUPLICATE_MESSAGE));
+    if (!isDuplicateKey(ex)) {
+      return ResponseEntity.internalServerError().body(ApiResponse.error("Internal server error."));
     }
-    return ResponseEntity.internalServerError().body(ApiResponse.error("Internal server error."));
+
+    String constraintName =
+        ex.getCause() instanceof ConstraintViolationException cause
+            ? cause.getConstraintName()
+            : null;
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(buildDuplicateFieldResponse(constraintName));
+  }
+
+  private boolean isDuplicateKey(DataIntegrityViolationException ex) {
+    return ex instanceof DuplicateKeyException
+        || (ex.getMostSpecificCause() instanceof SQLException sql
+            && (sql.getErrorCode() == MYSQL_DUPLICATE_ENTRY || "23505".equals(sql.getSQLState())));
+  }
+
+  private ApiResponse<Void> buildDuplicateFieldResponse(String constraintName) {
+    String field =
+        constraintName == null ? "" : constraintName.substring(constraintName.lastIndexOf('.') + 1);
+    if (!Set.of("cpf", "cnpj", "email", "phone", "sku").contains(field)) {
+      return ApiResponse.error(DUPLICATE_MESSAGE);
+    }
+
+    String message = "The value provided for '%s' is already in use.".formatted(field);
+    var fieldError = new ApiResponse.FieldError(field, message);
+    return ApiResponse.error(DUPLICATE_MESSAGE, List.of(fieldError));
   }
 
   private ApiResponse<Object> buildJsonParseResponse(JsonParseException ex) {
