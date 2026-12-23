@@ -1,6 +1,6 @@
 package br.com.xpto.user.application;
 
-import br.com.xpto.exception.ResourceNotFoundException;
+import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.user.domain.User;
 import br.com.xpto.user.persistence.UserJpaEntity;
 import br.com.xpto.user.persistence.UserJpaPersistenceMapper;
@@ -24,8 +24,8 @@ public class UserService {
     UserJpaEntity entity =
         repository
             .findById(id)
-            .orElseThrow(
-                () -> new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
+            .orElseThrow(() ->
+                new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
     return persistenceMapper.toDomain(entity);
   }
 
@@ -34,8 +34,8 @@ public class UserService {
     UserJpaEntity entity =
         repository
             .findByCpf(cpf)
-            .orElseThrow(
-                () -> new ResourceNotFoundException("User with CPF %s was not found.".formatted(cpf)));
+            .orElseThrow(() ->
+                new ResourceNotFoundException("User with CPF %s was not found.".formatted(cpf)));
     return persistenceMapper.toDomain(entity);
   }
 
@@ -44,8 +44,8 @@ public class UserService {
     UserJpaEntity entity =
         repository
             .findByCnpj(cnpj)
-            .orElseThrow(
-                () -> new ResourceNotFoundException("User with CNPJ %s was not found.".formatted(cnpj)));
+            .orElseThrow(() ->
+                new ResourceNotFoundException("User with CNPJ %s was not found.".formatted(cnpj)));
     return persistenceMapper.toDomain(entity);
   }
 
