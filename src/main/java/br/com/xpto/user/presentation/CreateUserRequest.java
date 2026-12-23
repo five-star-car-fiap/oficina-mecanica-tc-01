@@ -19,6 +19,6 @@ public record CreateUserRequest(
 
   @AssertTrue(message = "Either CPF or CNPJ must be provided, but not both.")
   public boolean isDocumentValid() {
-    return (cpf != null) ^ (cnpj != null);
+    return Boolean.logicalXor(cpf != null, cnpj != null);
   }
 }
