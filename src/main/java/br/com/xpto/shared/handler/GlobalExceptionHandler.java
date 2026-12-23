@@ -3,8 +3,10 @@ package br.com.xpto.shared.handler;
 import br.com.xpto.shared.exception.DuplicatedResourceException;
 import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.shared.presentation.ApiResponse;
-import br.com.xpto.user.domain.State;
+import com.fasterxml.jackson.core.JsonParseException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import java.sql.SQLException;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -82,18 +84,19 @@ public class GlobalExceptionHandler {
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  public ResponseEntity<ApiResponse<Void>> handleUnreadableRequest(
+  public ResponseEntity<ApiResponse<Object>> handleHttpMessageNotReadable(
       HttpMessageNotReadableException ex) {
-    if (ex.getCause() instanceof InvalidFormatException error
-        && error.getTargetType() == State.class) {
-      return invalidField("address.state", "Invalid state.");
-    }
-    return ResponseEntity.badRequest().body(ApiResponse.error("Invalid request body."));
-  }
+    ApiResponse<Object> response =
+        switch (ex.getMostSpecificCause()) {
+          case JsonParseException error -> buildJsonParseResponse(error);
 
-  private ResponseEntity<ApiResponse<Void>> invalidField(String field, String message) {
-    return ResponseEntity.badRequest()
-        .body(ApiResponse.error("Invalid data.", List.of(new ApiResponse.FieldError(field, message))));
+          case InvalidFormatException error -> buildInvalidFormatResponse(error);
+
+          case MismatchedInputException error -> buildMismatchedInputResponse(error);
+
+          default -> ApiResponse.error("Malformed or unreadable JSON request body.");
+        };
+    return ResponseEntity.badRequest().body(response);
   }
 
   @ExceptionHandler(DataIntegrityViolationException.class)
@@ -105,5 +108,39 @@ public class GlobalExceptionHandler {
       return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(DUPLICATE_MESSAGE));
     }
     return ResponseEntity.internalServerError().body(ApiResponse.error("Internal server error."));
+  }
+
+  private ApiResponse<Object> buildJsonParseResponse(JsonParseException ex) {
+    var location = ex.getLocation();
+
+    return ApiResponse.error(
+        "JSON syntax error at line %d, column %d."
+            .formatted(location.getLineNr(), location.getColumnNr()));
+  }
+
+  private ApiResponse<Object> buildInvalidFormatResponse(InvalidFormatException ex) {
+    String field = extractFieldPath(ex.getPath());
+    List<ApiResponse.FieldError> fieldErrors =
+        List.of(new ApiResponse.FieldError(field, "Invalid value %s.".formatted(ex.getValue())));
+    return ApiResponse.error("Invalid request body.", fieldErrors);
+  }
+
+  private ApiResponse<Object> buildMismatchedInputResponse(MismatchedInputException ex) {
+    String field = extractFieldPath(ex.getPath());
+    if (field.isEmpty()) {
+      return ApiResponse.error("Invalid JSON structure for the expected payload.");
+    }
+
+    return ApiResponse.error(
+        "Invalid request body.",
+        List.of(new ApiResponse.FieldError(field, "Missing or invalid value.")));
+  }
+
+  private String extractFieldPath(List<JsonMappingException.Reference> path) {
+    return path.stream()
+        .map(ref -> ref.getFieldName())
+        .filter(name -> name != null)
+        .reduce((first, second) -> second)
+        .orElse("");
   }
 }

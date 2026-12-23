@@ -1,5 +1,6 @@
 package br.com.xpto.handler;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,9 +10,8 @@ import br.com.xpto.shared.handler.GlobalExceptionHandler;
 import br.com.xpto.user.presentation.UserController;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -31,7 +31,7 @@ class GlobalExceptionHandlerMvcTest {
   void shouldReturnFieldErrorsForInvalidBody() throws Exception {
     mvc.perform(post("/check").contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error.timestamp").exists())
+        .andExpect(jsonPath("$.error.message").value("Invalid data."))
         .andExpect(jsonPath("$.error.fields[0].field").value("name"))
         .andExpect(jsonPath("$.error.fields[0].message").value("Name is required."));
   }
@@ -57,14 +57,40 @@ class GlobalExceptionHandlerMvcTest {
         .andExpect(jsonPath("$.trace").doesNotExist());
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"{", ""})
-  void shouldRejectMalformedOrMissingBody(String body) throws Exception {
-    mvc.perform(post("/check").contentType(MediaType.APPLICATION_JSON).content(body))
+  @Test
+  @DisplayName("Should report a syntax error for truncated JSON without exposing a stack trace")
+  void shouldRejectTruncatedJson() throws Exception {
+    // Given
+    final var request = post("/check").contentType(MediaType.APPLICATION_JSON).content("{");
+
+    // When
+    final var response = mvc.perform(request);
+
+    // Then
+    response
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error.timestamp").exists())
-        .andExpect(jsonPath("$.error.message").value("Invalid request body."))
-        .andExpect(jsonPath("$.error.fields").doesNotExist());
+        .andExpect(
+            jsonPath("$.error.message")
+                .value(matchesPattern("JSON syntax error at line 1, column [1-9][0-9]*\\.")))
+        .andExpect(jsonPath("$.error.fields").doesNotExist())
+        .andExpect(jsonPath("$.trace").doesNotExist());
+  }
+
+  @Test
+  @DisplayName("Should return a generic 400 when the request body is missing")
+  void shouldRejectMissingBody() throws Exception {
+    // Given
+    final var request = post("/check").contentType(MediaType.APPLICATION_JSON);
+
+    // When
+    final var response = mvc.perform(request);
+
+    // Then
+    response
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.message").value("Malformed or unreadable JSON request body."))
+        .andExpect(jsonPath("$.error.fields").doesNotExist())
+        .andExpect(jsonPath("$.trace").doesNotExist());
   }
 
   record Input(@NotBlank(message = "Name is required.") String name) {}

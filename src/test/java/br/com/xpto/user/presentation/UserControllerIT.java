@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.xpto.shared.presentation.ApiResponse;
+import br.com.xpto.shared.presentation.ApiResponse.ApiError;
 import br.com.xpto.shared.presentation.ApiResponse.FieldError;
 import br.com.xpto.user.domain.State;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,7 +19,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -28,6 +35,21 @@ public class UserControllerIT {
   @Autowired private TestRestTemplate restTemplate;
 
   @Autowired private ObjectMapper objectMapper;
+
+  private static final ParameterizedTypeReference<ApiResponse<Void>> ERROR_RESPONSE =
+      new ParameterizedTypeReference<>() {};
+
+  private ApiError assertError(
+      ResponseEntity<ApiResponse<Void>> response, HttpStatus status, String message) {
+    assertThat(response.getStatusCode()).isEqualTo(status);
+    final var body = response.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.data()).isNull();
+    assertThat(body.error()).isNotNull();
+    assertThat(body.error().timestamp()).isNotNull();
+    assertThat(body.error().message()).isEqualTo(message);
+    return body.error();
+  }
 
   @Nested
   class GetUserById {
@@ -365,26 +387,109 @@ public class UserControllerIT {
     }
 
     @Test
+    @DisplayName("Should return 400 for an unknown state")
     void shouldRejectUnknownState() {
+      // Given
+      final var uri = "/v1/users";
       ObjectNode body = objectMapper.valueToTree(individualRequest());
       body.withObject("/address").put("state", "XX");
-      assertBadRequest(body, "Invalid state.");
+
+      // When
+      final var response =
+          restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+      // Then
+      assertBadRequest(response, "Invalid request body.", "state", "Invalid value XX.");
     }
 
     @Test
+    @DisplayName("Should return 400 when the state is missing")
     void shouldReturnBadRequestWhenStateIsOmittedFromJson() {
+      // Given
+      final var uri = "/v1/users";
       ObjectNode body = objectMapper.valueToTree(individualRequest());
       body.withObject("/address").remove("state");
-      assertBadRequest(body, "State is required.");
+
+      // When
+      final var response =
+          restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+      // Then
+      assertBadRequest(response, "Invalid data.", "address.state", "State is required.");
     }
 
-    private void assertBadRequest(ObjectNode request, String message) {
-      var response = restTemplate.postForEntity("/v1/users", request, ApiResponse.class);
+    @ParameterizedTest
+    @CsvSource({
+      "'', Malformed or unreadable JSON request body.",
+      "'null', Malformed or unreadable JSON request body.",
+      "'[]', Invalid JSON structure for the expected payload."
+    })
+    @DisplayName("Should return 400 without field errors for a missing or incompatible JSON body")
+    void shouldRejectInvalidRootBody(String json, String expectedMessage) {
+      // Given
+      final var request = jsonRequest(json);
+
+      // When
+      final var response =
+          restTemplate.exchange("/v1/users", HttpMethod.POST, request, ERROR_RESPONSE);
+
+      // Then
+      final var error = assertError(response, HttpStatus.BAD_REQUEST, expectedMessage);
+      assertThat(error.fields()).isNull();
+    }
+
+    @Test
+    @DisplayName("Should report the line and column of a JSON syntax error")
+    void shouldRejectMalformedJson() {
+      // Given
+      final var request = jsonRequest("{\n  \"name\": }");
+
+      // When
+      final var response =
+          restTemplate.exchange("/v1/users", HttpMethod.POST, request, ERROR_RESPONSE);
+
+      // Then
       assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().error().message()).isEqualTo("Invalid data.");
-      assertThat(response.getBody().error().fields())
-          .containsExactly(new FieldError("address.state", message));
+      final var body = response.getBody();
+      assertThat(body).isNotNull();
+      assertThat(body.data()).isNull();
+      assertThat(body.error()).isNotNull();
+      assertThat(body.error().timestamp()).isNotNull();
+      assertThat(body.error().message())
+          .matches("JSON syntax error at line 2, column [1-9][0-9]*\\.");
+      assertThat(body.error().fields()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "'{\"contact\":[]}', contact",
+      "'{\"address\":false}', address",
+      "'{\"contact\":{\"email\":{}}}', email",
+      "'{\"address\":{\"zipCode\":[]}}', zipCode"
+    })
+    @DisplayName("Should return 400 and identify the field with an incompatible JSON type")
+    void shouldRejectUnexpectedFieldType(String json, String field) {
+      // Given
+      final var request = jsonRequest(json);
+
+      // When
+      final var response =
+          restTemplate.exchange("/v1/users", HttpMethod.POST, request, ERROR_RESPONSE);
+
+      // Then
+      assertBadRequest(response, "Invalid request body.", field, "Missing or invalid value.");
+    }
+
+    private HttpEntity<String> jsonRequest(String json) {
+      final var headers = new HttpHeaders();
+      headers.setContentType(MediaType.APPLICATION_JSON);
+      return new HttpEntity<>(json, headers);
+    }
+
+    private void assertBadRequest(
+        ResponseEntity<ApiResponse<Void>> response, String summary, String field, String message) {
+      final var error = assertError(response, HttpStatus.BAD_REQUEST, summary);
+      assertThat(error.fields()).containsExactly(new FieldError(field, message));
     }
   }
 }
