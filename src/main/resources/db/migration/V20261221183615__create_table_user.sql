@@ -1,3 +1,5 @@
+-- Migration: V20261221183615__create_table_user.sql
+-- Created at: 2026-12-21T18:36:15-03:00
 CREATE TABLE user
 (
     id           BIGINT AUTO_INCREMENT PRIMARY KEY,
