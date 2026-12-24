@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -71,5 +72,16 @@ public class UserController {
 
     return ResponseEntity.created(URI.create("/v1/users/%d".formatted(response.id())))
         .body(ApiResponse.ok(response));
+  }
+
+  @PutMapping("/{id}")
+  public ResponseEntity<ApiResponse<UserResponse>> update(
+      @PathVariable @Positive(message = "User ID must be positive.") Long id,
+      @RequestBody @Valid CreateUserRequest request) {
+    CreateUserCommand command = userMapper.toCommand(request);
+    User user = userService.update(id, command);
+    UserResponse response = userMapper.toResponse(user);
+
+    return ResponseEntity.ok(ApiResponse.ok(response));
   }
 }
