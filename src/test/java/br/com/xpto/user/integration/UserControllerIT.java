@@ -568,6 +568,123 @@ public class UserControllerIT {
     assertBadRequest(response, "Invalid request body.", field, "Missing or invalid value.");
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "83746210950, , 11990001111, 11990001112",
+    ", 83746210000150, 11990001113, 11990001114"
+  })
+  @DisplayName("Should persist changes to name, contact and address and return 200")
+  void shouldUpdateUser(String cpf, String cnpj, String phone, String newPhone) {
+    // Given
+    final var original =
+        new CreateUserRequest(
+            "Original User", cpf, cnpj, new ContactRequest(phone, phone + "@example.com"), address);
+    final var created =
+        assertSuccess(
+            restTemplate.exchange(
+                "/v1/users", HttpMethod.POST, new HttpEntity<>(original), SUCCESS_RESPONSE),
+            HttpStatus.CREATED);
+    final var uri = "/v1/users/" + created.id();
+    final var newContact = new ContactRequest(newPhone, newPhone + "@example.com");
+    final var newAddress =
+        new AddressRequest("Rua Nova", "42", null, "01001000", "Centro", "São Paulo", State.SP);
+    final var request = new CreateUserRequest("Updated User", cpf, cnpj, newContact, newAddress);
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.PUT, new HttpEntity<>(request), SUCCESS_RESPONSE);
+
+    // Then
+    final var updated = assertSuccess(response, HttpStatus.OK);
+    assertThat(updated.id()).isEqualTo(created.id());
+    assertThat(updated.createdAt()).isEqualTo(created.createdAt());
+    assertThat(updated.updatedAt()).isNotNull();
+    assertThat(updated.cpf()).isEqualTo(cpf);
+    assertThat(updated.cnpj()).isEqualTo(cnpj);
+    assertThat(updated.name()).isEqualTo(request.name());
+    assertThat(updated.contact()).usingRecursiveComparison().isEqualTo(newContact);
+    assertThat(updated.address()).usingRecursiveComparison().isEqualTo(newAddress);
+    assertThat(fetchUser(uri)).isEqualTo(updated);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "cpf=49628173022, 52998224725, ",
+    "cnpj=64257031000105, , 64257036000138"
+  })
+  @DisplayName("Should return 422 and leave the user unchanged when the document changes")
+  void shouldRejectDocumentChange(String query, String cpf, String cnpj) {
+    // Given
+    final var existing = fetchUser("/v1/users?" + query);
+    final var uri = "/v1/users/" + existing.id();
+    final var request = new CreateUserRequest("Updated User", cpf, cnpj, contact, address);
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.PUT, new HttpEntity<>(request), ERROR_RESPONSE);
+
+    // Then
+    assertError(response, HttpStatus.UNPROCESSABLE_ENTITY, "CPF or CNPJ cannot be changed.");
+    assertThat(fetchUser(uri)).isEqualTo(existing);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"11900000021, updated@example.com", "11990001115, steve.rogers@example.com"})
+  @DisplayName("Should return 409 when another user owns the phone or email")
+  void shouldRejectDuplicateContactOnUpdate(String phone, String email) {
+    // Given
+    final var existing = fetchUser("/v1/users?cpf=49628173103");
+    final var uri = "/v1/users/" + existing.id();
+    final var request =
+        new CreateUserRequest(
+            "Updated User", existing.cpf(), null, new ContactRequest(phone, email), address);
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.PUT, new HttpEntity<>(request), ERROR_RESPONSE);
+
+    // Then
+    assertError(response, HttpStatus.CONFLICT, "A unique value is already in use.");
+    assertThat(fetchUser(uri)).isEqualTo(existing);
+  }
+
+  @Test
+  @DisplayName("Should return 404 when updating a missing user")
+  void shouldRejectUpdateForMissingUser() {
+    // Given
+    final var uri = "/v1/users/999999";
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            uri, HttpMethod.PUT, new HttpEntity<>(individualRequest()), ERROR_RESPONSE);
+
+    // Then
+    assertError(response, HttpStatus.NOT_FOUND, "User with ID 999999 was not found.");
+  }
+
+  @Test
+  @DisplayName("Should return 400 when updating without a document")
+  void shouldRejectUpdateWithoutDocument() {
+    // Given
+    final var request = new CreateUserRequest("Updated User", null, null, contact, address);
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            "/v1/users/1", HttpMethod.PUT, new HttpEntity<>(request), ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(
+        response, "Invalid data.", "request", "Either CPF or CNPJ must be provided, but not both.");
+  }
+
+  private UserResponse fetchUser(String uri) {
+    return assertSuccess(
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE),
+        HttpStatus.OK);
+  }
+
   private HttpEntity<String> jsonRequest(String json) {
     final var headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_JSON);
