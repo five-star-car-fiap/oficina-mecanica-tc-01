@@ -1,10 +1,12 @@
 package br.com.xpto.user.application;
 
+import br.com.xpto.shared.exception.ImmutableFieldException;
 import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.user.domain.User;
 import br.com.xpto.user.persistence.UserJpaEntity;
 import br.com.xpto.user.persistence.UserJpaPersistenceMapper;
 import br.com.xpto.user.persistence.UserJpaRepository;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +56,33 @@ public class UserService {
     User user =
         User.createNew(
             command.name(), command.cpf(), command.cnpj(), command.contact(), command.address());
+    UserJpaEntity saved = repository.save(persistenceMapper.toEntity(user));
+    return persistenceMapper.toDomain(saved);
+  }
+
+  @Transactional
+  public User update(Long id, CreateUserCommand command) {
+    UserJpaEntity entity =
+        repository
+            .findById(id)
+            .orElseThrow(() ->
+                new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
+
+    if (!Objects.equals(command.cpf(), entity.getCpf())
+        || !Objects.equals(command.cnpj(), entity.getCnpj())) {
+      throw new ImmutableFieldException("CPF or CNPJ cannot be changed.");
+    }
+
+    User user =
+        User.update(
+            entity.getId(),
+            command.name(),
+            entity.getCpf(),
+            entity.getCnpj(),
+            command.contact(),
+            command.address(),
+            entity.getCreatedAt());
+
     UserJpaEntity saved = repository.save(persistenceMapper.toEntity(user));
     return persistenceMapper.toDomain(saved);
   }
