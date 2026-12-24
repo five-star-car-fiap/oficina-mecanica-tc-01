@@ -1,6 +1,7 @@
 package br.com.xpto.shared.handler;
 
 import br.com.xpto.shared.exception.DuplicatedResourceException;
+import br.com.xpto.shared.exception.ImmutableFieldException;
 import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.shared.presentation.ApiResponse;
 import com.fasterxml.jackson.core.JsonParseException;
@@ -113,6 +114,12 @@ public class GlobalExceptionHandler {
             : null;
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(buildDuplicateFieldResponse(constraintName));
+  }
+
+  @ExceptionHandler(ImmutableFieldException.class)
+  public ResponseEntity<ApiResponse<Void>> handleBusinessRule(ImmutableFieldException ex) {
+    return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+        .body(ApiResponse.error(ex.getMessage()));
   }
 
   private boolean isDuplicateKey(DataIntegrityViolationException ex) {
