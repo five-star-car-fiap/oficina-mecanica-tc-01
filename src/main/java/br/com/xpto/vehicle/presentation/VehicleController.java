@@ -2,16 +2,12 @@ package br.com.xpto.vehicle.presentation;
 
 
 import br.com.xpto.vehicle.application.VehicleService;
-import br.com.xpto.vehicle.application.command.UpdateVehicleCommand;
 import br.com.xpto.vehicle.domain.Vehicle;
-import br.com.xpto.vehicle.persistence.VehicleJpaRepository;
 import br.com.xpto.vehicle.presentation.mapper.VehicleMapper;
 import br.com.xpto.vehicle.presentation.request.CreateVehicleRequest;
 import br.com.xpto.vehicle.presentation.request.UpdateVehicleRequest;
 import br.com.xpto.vehicle.presentation.response.VehicleResponse;
-import org.springframework.boot.autoconfigure.graphql.GraphQlProperties;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,7 +40,7 @@ public class VehicleController {
     @GetMapping
     public ResponseEntity<List<VehicleResponse>> findAllVehicles(){
         List<Vehicle> vehicle = vehicleService.findAllVehicles();
-        List<VehicleResponse> result = vehicle.stream().map(VehicleMapper::toResponse).ToList();
+        List<VehicleResponse> result = vehicle.stream().map(VehicleMapper::toResponse).toList();
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 

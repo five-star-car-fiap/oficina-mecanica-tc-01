@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 @Table(name = "vehicle")
 public class VehicleJpaEntity {
     @Id
-    @GeneratedValue(Strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(name = "plate", nullable = false)
