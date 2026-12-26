@@ -16,7 +16,7 @@ public class Vehicle {
         }
 
         if (model == null || model.isBlank()){
-            throw new IllegalArgumentException("Plate is required");
+            throw new IllegalArgumentException("Model is required");
         }
 
         if (color == null || color.isBlank()){
