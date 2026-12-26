@@ -7,6 +7,7 @@ import br.com.xpto.vehicle.presentation.mapper.VehicleMapper;
 import br.com.xpto.vehicle.presentation.request.CreateVehicleRequest;
 import br.com.xpto.vehicle.presentation.request.UpdateVehicleRequest;
 import br.com.xpto.vehicle.presentation.response.VehicleResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,7 +25,7 @@ public class VehicleController {
     }
 
     @PostMapping
-    public ResponseEntity<VehicleResponse> createNewVehicle(@RequestBody CreateVehicleRequest createVehicleRequest){
+    public ResponseEntity<VehicleResponse> createNewVehicle(@Valid @RequestBody CreateVehicleRequest createVehicleRequest){
         Vehicle vehicle = vehicleService.createVehicle(createVehicleRequest.toCommand());
         VehicleResponse result = VehicleMapper.toResponse(vehicle);
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
@@ -45,7 +46,7 @@ public class VehicleController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<VehicleResponse> updateVehicle(@PathVariable Long id, @RequestBody UpdateVehicleRequest updateVehicleRequest){
+    public ResponseEntity<VehicleResponse> updateVehicle(@PathVariable Long id, @Valid @RequestBody UpdateVehicleRequest updateVehicleRequest){
         Vehicle vehicle = vehicleService.updateVehicle(updateVehicleRequest.toCommand(id));
         VehicleResponse result = VehicleMapper.toResponse(vehicle);
         return ResponseEntity.status(HttpStatus.OK).body(result);

@@ -6,4 +6,7 @@ import java.util.List;
 
 public interface VehicleJpaRepository extends JpaRepository<VehicleJpaEntity, Long> {
     List<VehicleJpaEntity> id(Long id);
+
+    boolean existsByPlate(String plate);
+    boolean existsByPlateAndIdNot(String plate, Long id);
 }

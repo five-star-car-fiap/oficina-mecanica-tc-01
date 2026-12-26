@@ -11,7 +11,7 @@ public class Vehicle {
 
     public Vehicle(Long id, String plate, String model, String color, Integer manufacturingYear) {
 
-        if (plate == null || plate.isBlank() || !plate.matches("^[A-Za-z]{3}-?[0-9][A-Za-z0-9][0-9]{2}$")){
+        if (plate == null || plate.isBlank() || !plate.matches("^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$")){
             throw new IllegalArgumentException("Plate is required or Plate is invalid.");
         }
 

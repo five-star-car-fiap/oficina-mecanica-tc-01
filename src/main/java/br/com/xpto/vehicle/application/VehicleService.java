@@ -1,5 +1,6 @@
 package br.com.xpto.vehicle.application;
 
+import br.com.xpto.shared.exception.DuplicatedResourceException;
 import br.com.xpto.vehicle.application.command.CreateVehicleCommand;
 import br.com.xpto.vehicle.application.command.UpdateVehicleCommand;
 import br.com.xpto.vehicle.domain.Vehicle;
@@ -21,6 +22,9 @@ public class VehicleService {
     }
 
     public Vehicle createVehicle(CreateVehicleCommand command){
+        if (vehicleJpaRepository.existsByPlate(command.plate())) {
+            throw new DuplicatedResourceException(command.plate(), "Unable to register vehicle with the provided data.");
+        }
         Vehicle vehicle = Vehicle.createNew(command.plate(),command.model(), command.color(), command.manufacturingYear());
 
          VehicleJpaEntity vehicleEntity = VehiclePersistenceMapper.toEntity(vehicle);
@@ -32,7 +36,7 @@ public class VehicleService {
     }
     
     public Vehicle findVehicleById(Long id){
-         return VehiclePersistenceMapper.toDomain(vehicleJpaRepository.findById(id).orElseThrow(() -> new VehicleNotFoundException("Vehicle not found. It does not exist.")));
+         return VehiclePersistenceMapper.toDomain(vehicleJpaRepository.findById(id).orElseThrow(() -> new VehicleNotFoundException("Vehicle not found.")));
     }
 
     public List<Vehicle> findAllVehicles(){
@@ -42,6 +46,9 @@ public class VehicleService {
     public Vehicle updateVehicle(UpdateVehicleCommand command) {
 
         Vehicle vehicle = findVehicleById(command.id());
+        if (vehicleJpaRepository.existsByPlateAndIdNot(command.plate(), command.id())){
+            throw new DuplicatedResourceException(command.plate(), "Unable to register vehicle with the provided data.");
+        };
         Vehicle vehicleNewData = vehicle.update(command.plate(), command.model(), command.color(), command.manufacturingYear());
         VehicleJpaEntity result = VehiclePersistenceMapper.toEntity(vehicleNewData);
         VehicleJpaEntity saveResult = vehicleJpaRepository.save(result);
