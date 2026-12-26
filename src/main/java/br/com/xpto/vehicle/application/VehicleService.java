@@ -1,10 +1,10 @@
 package br.com.xpto.vehicle.application;
 
 import br.com.xpto.shared.exception.DuplicatedResourceException;
+import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.vehicle.application.command.CreateVehicleCommand;
 import br.com.xpto.vehicle.application.command.UpdateVehicleCommand;
 import br.com.xpto.vehicle.domain.Vehicle;
-import br.com.xpto.vehicle.exception.VehicleNotFoundException;
 import br.com.xpto.vehicle.persistence.VehicleJpaEntity;
 import br.com.xpto.vehicle.persistence.VehicleJpaRepository;
 import br.com.xpto.vehicle.persistence.VehiclePersistenceMapper;
@@ -39,7 +39,7 @@ public class VehicleService {
 
     @Transactional(readOnly = true)
     public Vehicle findVehicleById(Long id){
-         return VehiclePersistenceMapper.toDomain(vehicleJpaRepository.findById(id).orElseThrow(() -> new VehicleNotFoundException("Vehicle not found.")));
+         return VehiclePersistenceMapper.toDomain(vehicleJpaRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Vehicle not found.")));
     }
 
     @Transactional(readOnly = true)
