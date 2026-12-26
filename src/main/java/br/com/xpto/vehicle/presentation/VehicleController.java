@@ -57,6 +57,11 @@ public class VehicleController {
         vehicleService.deleteVehicle(id);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/plate/{plate}")
+    public ResponseEntity<VehicleResponse> findVehicleByPlate(@PathVariable String plate){
+        Vehicle vehicle = vehicleService.findVehicleByPlate(plate);
+        VehicleResponse result = VehicleMapper.toResponse(vehicle);
+        return ResponseEntity.status(HttpStatus.OK).body(result);
+    }
 }
-
-

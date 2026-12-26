@@ -8,12 +8,14 @@ import br.com.xpto.vehicle.application.command.UpdateVehicleCommand;
 import br.com.xpto.vehicle.domain.Vehicle;
 import br.com.xpto.vehicle.persistence.VehicleJpaEntity;
 import br.com.xpto.vehicle.persistence.VehicleJpaRepository;
+import br.com.xpto.vehicle.persistence.VehiclePersistenceMapper;
 import br.com.xpto.vehicle.presentation.request.UpdateVehicleRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -257,4 +259,37 @@ public class VehicleServiceTest {
         verify(vehicleJpaRepository).findById(1L);
     }
 
+    @Test
+    void shouldFindVehicleSuccessfullyByPlate(){
+        //arrange
+        VehicleJpaEntity vehicle = new VehicleJpaEntity(1L, "ABC1234","Nivus", "Branco", 2020, null, null);
+
+        when(vehicleJpaRepository.findByPlate("ABC1234")).thenReturn(Optional.of(vehicle));
+
+        //act
+        Vehicle result = vehicleService.findVehicleByPlate("ABC1234");
+
+        //assert
+        assertEquals(vehicle.getId(), result.getId());
+        assertEquals(vehicle.getPlate(), result.getPlate());
+        assertEquals(vehicle.getModel(), result.getModel());
+        assertEquals(vehicle.getColor(), result.getColor());
+        assertEquals(vehicle.getManufacturingYear(), result.getManufacturingYear());
+
+        verify(vehicleJpaRepository).findByPlate("ABC1234");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenDoNotFoundVehicleByPlate(){
+        //arrange
+        when(vehicleJpaRepository.findByPlate("ABC1234")).thenReturn(Optional.empty());
+
+        //act
+        ResourceNotFoundException resourceNotFoundException = assertThrows(ResourceNotFoundException.class, () -> {
+            vehicleService.findVehicleByPlate("ABC1234");
+        });
+
+        //assert
+        assertEquals("Vehicle not found.", resourceNotFoundException.getMessage());
+    }
 }

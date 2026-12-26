@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class VehicleService {
@@ -66,5 +67,11 @@ public class VehicleService {
     public void deleteVehicle(Long id){
         findVehicleById(id);
         vehicleJpaRepository.deleteById(id);
+    }
+    
+    @Transactional(readOnly = true)
+    public Vehicle findVehicleByPlate(String plate){
+        return VehiclePersistenceMapper.toDomain(vehicleJpaRepository.findByPlate(plate).orElseThrow(() -> new ResourceNotFoundException("Vehicle not found."))
+        );
     }
 }

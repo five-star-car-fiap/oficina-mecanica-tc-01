@@ -1,6 +1,9 @@
 package br.com.xpto.vehicle.integration;
 
+import br.com.xpto.vehicle.application.VehicleService;
+import br.com.xpto.vehicle.domain.Vehicle;
 import br.com.xpto.vehicle.persistence.VehicleJpaRepository;
+import br.com.xpto.vehicle.presentation.mapper.VehicleMapper;
 import br.com.xpto.vehicle.presentation.request.CreateVehicleRequest;
 import br.com.xpto.vehicle.presentation.request.UpdateVehicleRequest;
 import br.com.xpto.vehicle.presentation.response.VehicleResponse;
@@ -16,6 +19,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -30,6 +36,8 @@ public class VehicleControllerIT {
 
     @Autowired
     private VehicleJpaRepository vehicleJpaRepository;
+    @Autowired
+    private VehicleService vehicleService;
 
     @BeforeEach
     void prepareData(){
@@ -284,5 +292,51 @@ public class VehicleControllerIT {
         );
         //assert
         assertEquals(HttpStatus.NOT_FOUND, deleteResponse.getStatusCode());
+    }
+
+    @Test
+    void shouldFindVehicleByPlateSuccessfully () throws JsonProcessingException {
+        //arrange
+        CreateVehicleRequest request = new CreateVehicleRequest("ABC1234", "Ford KA", "Branco", 2000);
+
+        //act
+        ResponseEntity<String> response = restTemplate.postForEntity(
+                "/v1/vehicles",
+                request,
+                String.class
+        );
+
+        VehicleResponse vehicle = objectMapper.readValue(
+                response.getBody(),
+                VehicleResponse.class
+        );
+
+        String plate = vehicle.plate();
+
+        ResponseEntity<String> result = restTemplate.getForEntity(
+                "/v1/vehicles/plate/{plate}",
+                String.class,
+                plate
+        );
+
+        //assert
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals(HttpStatus.OK, result.getStatusCode());
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenVehicleDoesNotExistPlate(){
+        //arrange
+        String plate = "ABC1234";
+
+        //act
+        ResponseEntity<String> response = restTemplate.getForEntity(
+                "/v1/vehicles/plate/{plate}",
+                String.class,
+                plate
+        );
+
+        //assert
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
 }
