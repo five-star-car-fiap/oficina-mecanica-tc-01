@@ -6,10 +6,13 @@ import br.com.xpto.stock.application.CreateStockItemCommand;
 import br.com.xpto.stock.application.StockItemService;
 import br.com.xpto.stock.domain.StockItem;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -33,6 +36,43 @@ public class StockController {
   public StockController(StockItemService stockItemService, StockItemMapper stockItemMapper) {
     this.stockItemService = stockItemService;
     this.stockItemMapper = stockItemMapper;
+  }
+
+  @Operation(
+      summary = "List stock items or find one by SKU",
+      description =
+          "Omit sku to list stock items in ascending ID order. Pages beyond the last are empty. "
+              + "Supply sku to look up one stock item; page and size apply only to the list.")
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "200",
+        description = "Stock item page or the stock item matching sku",
+        useReturnTypeSchema = true),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "400",
+        description = "Invalid pagination parameters",
+        content = @Content(schema = @Schema(implementation = ApiResponse.class)))
+  })
+  @GetMapping(params = "!sku")
+  public ResponseEntity<ApiResponse<StockPageResponse>> listStockItems(
+      @Parameter(description = "Zero-based page number")
+          @RequestParam(name = "page", defaultValue = "0")
+          @Min(0)
+          int page,
+      @Parameter(description = "Number of items per page")
+          @RequestParam(name = "size", defaultValue = "20")
+          @Min(1)
+          @Max(100)
+          int size) {
+    var items = stockItemService.listStockItems(page, size).map(stockItemMapper::toResponse);
+    var response =
+        new StockPageResponse(
+            items.getContent(),
+            items.getNumber(),
+            items.getSize(),
+            items.getTotalElements(),
+            items.getTotalPages());
+    return ResponseEntity.ok(ApiResponse.ok(response));
   }
 
   @Operation(
@@ -78,7 +118,8 @@ public class StockController {
   })
   @GetMapping(params = "sku")
   public ResponseEntity<ApiResponse<StockItemResponse>> getStockItemBySku(
-      @RequestParam("sku")
+      @Parameter(description = "Stock item SKU. Omit it to list stock items.")
+          @RequestParam("sku")
           @NotBlank(message = "SKU is required")
           @Size(min = 5, max = 40, message = "SKU must be between 5 and 40 characters")
           @Pattern(
