@@ -7,11 +7,18 @@ import br.com.xpto.stock.domain.StockItemMeasureUnit;
 import br.com.xpto.stock.domain.StockItemType;
 import br.com.xpto.stock.presentation.CreateStockItemRequest;
 import br.com.xpto.stock.presentation.StockItemResponse;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -19,15 +26,20 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 public class StockControllerIT {
+  private static final long SEEDED_STOCK_ID = 1L;
+  private static final String SEEDED_STOCK_SKU = "TECFIL-PSL55-PART";
+
   @Autowired private TestRestTemplate restTemplate;
+  @Autowired private ObjectMapper objectMapper;
 
   @Test
-  @DisplayName("Should create stock item -PART- and return 201 Created when request is valid")
+  @DisplayName("Should create a stock item -PART- and allow lookup at its Location")
   void shouldReturnStockItemPartCreated() {
     // Given
     final var uri = URI.create("/v1/stocks");
@@ -61,6 +73,23 @@ public class StockControllerIT {
     assertThat(body.data().totalBalance()).isEqualByComparingTo(totalBalance);
     assertThat(body.data().reservedBalance()).isEqualByComparingTo(reservedBalance);
     assertThat(body.data().unitPrice()).isEqualByComparingTo(unitPrice);
+
+    final var location = response.getHeaders().getLocation();
+    assertThat(location).isEqualTo(URI.create("/v1/stocks/%d".formatted(body.data().id())));
+
+    final var lookup =
+        restTemplate.exchange(
+            location.toString(),
+            HttpMethod.GET,
+            HttpEntity.EMPTY,
+            new ParameterizedTypeReference<ApiResponse<StockItemResponse>>() {});
+
+    assertThat(lookup.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(lookup.getBody()).isNotNull();
+    final var found = lookup.getBody().data();
+    assertThat(found).isNotNull();
+    assertThat(found.id()).isEqualTo(body.data().id());
+    assertThat(found.sku()).isEqualTo(sku);
   }
 
   @Test
@@ -115,12 +144,14 @@ public class StockControllerIT {
         new CreateStockItemRequest(sku, name, itemType, measureUnit, totalBalance, unitPrice);
 
     // When
+    final var beforeRequest = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
     final var response =
         restTemplate.exchange(
             uri,
             HttpMethod.POST,
             new HttpEntity<>(request),
             new ParameterizedTypeReference<ApiResponse<Object>>() {});
+    final var afterRequest = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 
     // Then
     assertThat(response).isNotNull();
@@ -132,14 +163,13 @@ public class StockControllerIT {
     final var expectedErrorMessage = "Resource already exists.";
     final var expectedField = "sku";
     final var expectedFieldMessage = "exists on database";
-    final var beforeRequest = LocalDateTime.now().minusSeconds(1);
 
     assertThat(response).isNotNull();
     assertThat(body).isNotNull();
     assertThat(body.data()).isNull();
     assertThat(body.error()).isNotNull();
     assertThat(body.error().message()).isEqualTo(expectedErrorMessage);
-    assertThat(body.error().timestamp()).isNotNull().isAfterOrEqualTo(beforeRequest);
+    assertThat(body.error().timestamp()).isNotNull().isBetween(beforeRequest, afterRequest);
     assertThat(body.error().fields())
         .hasSize(1)
         .first()
@@ -147,5 +177,97 @@ public class StockControllerIT {
           assertThat(fieldError.field()).isEqualTo(expectedField);
           assertThat(fieldError.message()).isEqualTo(expectedFieldMessage);
         });
+  }
+
+  @Test
+  @DisplayName("Should return 200 and the stock item for an existing ID")
+  void shouldReturnStockItemById() throws JsonProcessingException {
+    final var response =
+        restTemplate.getForEntity("/v1/stocks/{id}", String.class, SEEDED_STOCK_ID);
+
+    assertSeededStockItem(response);
+  }
+
+  @Test
+  @DisplayName("Should return 200 and the stock item for an existing SKU")
+  void shouldReturnStockItemBySku() throws JsonProcessingException {
+    final var response =
+        restTemplate.getForEntity("/v1/stocks?sku={sku}", String.class, SEEDED_STOCK_SKU);
+
+    assertSeededStockItem(response);
+  }
+
+  @Test
+  @DisplayName("Should return 404 for an unknown stock item ID")
+  void shouldReturnNotFoundForUnknownId() {
+    final var response =
+        restTemplate.getForEntity("/v1/stocks/{id}", JsonNode.class, Long.MAX_VALUE);
+
+    assertStockItemNotFound(response);
+  }
+
+  @Test
+  @DisplayName("Should return 404 for an unknown stock item SKU")
+  void shouldReturnNotFoundForUnknownSku() {
+    final var response =
+        restTemplate.getForEntity("/v1/stocks?sku={sku}", JsonNode.class, "UNKNOWN-999999-PART");
+
+    assertStockItemNotFound(response);
+  }
+
+  @ParameterizedTest
+  @ValueSource(longs = {0L, -1L})
+  @DisplayName("Should return 400 for a non-positive stock item ID")
+  void shouldReturnBadRequestForNonPositiveId(long id) {
+    final var response = restTemplate.getForEntity("/v1/stocks/{id}", Void.class, id);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        " ",
+        "TECFIL-PSL55-PAR",
+        "tecfil-psl55-part",
+        "TECFIL_PSL55_PART",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-PART"
+      })
+  @DisplayName("Should return 400 for an invalid stock item SKU")
+  void shouldReturnBadRequestForInvalidSku(String sku) {
+    final var response = restTemplate.getForEntity("/v1/stocks?sku={sku}", Void.class, sku);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  private void assertSeededStockItem(ResponseEntity<String> response) throws JsonProcessingException {
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getBody()).isNotNull();
+    final var body =
+        objectMapper.readValue(
+            response.getBody(), new TypeReference<ApiResponse<StockItemResponse>>() {});
+    assertThat(body.error()).isNull();
+    final var item = body.data();
+    assertThat(item).isNotNull();
+    assertThat(item.id()).isEqualTo(SEEDED_STOCK_ID);
+    assertThat(item.sku()).isEqualTo(SEEDED_STOCK_SKU);
+    assertThat(item.name()).isEqualTo("Filtro de óleo do motor");
+    assertThat(item.stockItemType()).isEqualTo(StockItemType.PART.toString());
+    assertThat(item.stockItemMeasureUnit()).isEqualTo(StockItemMeasureUnit.UNIT.toString());
+    assertThat(item.totalBalance()).isEqualByComparingTo("30.000");
+    assertThat(item.reservedBalance()).isEqualByComparingTo("2.000");
+    assertThat(item.availableBalance()).isEqualByComparingTo("28.000");
+    assertThat(item.unitPrice()).isEqualByComparingTo("48.90");
+    assertThat(item.createdAt()).isNotNull();
+    assertThat(item.updatedAt()).isNull();
+  }
+
+  private void assertStockItemNotFound(ResponseEntity<JsonNode> response) {
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    final var body = response.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.hasNonNull("data")).isFalse();
+    assertThat(body.path("error").path("message").asText()).isNotBlank();
   }
 }
