@@ -9,6 +9,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 
 import br.com.xpto.shared.exception.DuplicatedResourceException;
+import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.shared.presentation.ApiResponse;
 import br.com.xpto.stock.application.CreateStockItemCommand;
 import br.com.xpto.stock.application.StockItemService;
@@ -41,6 +42,55 @@ class StockControllerTest {
   @Mock private StockItemMapper stockItemMapper;
 
   @InjectMocks private StockController controller;
+
+  @Test
+  @DisplayName("Should return 200 and the mapped stock item for an existing ID")
+  void shouldReturnStockItemById(@Mock StockItemResponse expectedResponse) {
+    var item = new StockItem();
+    given(stockItemService.getStockItemById(1L)).willReturn(item);
+    given(stockItemMapper.toResponse(item)).willReturn(expectedResponse);
+
+    var result = controller.getStockItemById(1L);
+
+    assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(result.getBody()).isEqualTo(ApiResponse.ok(expectedResponse));
+  }
+
+  @Test
+  @DisplayName("Should propagate ResourceNotFoundException for an unknown stock item ID")
+  void shouldPropagateNotFoundById() {
+    var exception = new ResourceNotFoundException("Stock item with ID 999 was not found.");
+    given(stockItemService.getStockItemById(999L)).willThrow(exception);
+
+    assertThatThrownBy(() -> controller.getStockItemById(999L)).isSameAs(exception);
+    then(stockItemMapper).shouldHaveNoInteractions();
+  }
+
+  @Test
+  @DisplayName("Should return 200 and the mapped stock item for an existing SKU")
+  void shouldReturnStockItemBySku(@Mock StockItemResponse expectedResponse) {
+    var sku = "TECFIL-PSL55-PART";
+    var item = new StockItem();
+    given(stockItemService.getStockItemBySku(sku)).willReturn(item);
+    given(stockItemMapper.toResponse(item)).willReturn(expectedResponse);
+
+    var result = controller.getStockItemBySku(sku);
+
+    assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(result.getBody()).isEqualTo(ApiResponse.ok(expectedResponse));
+  }
+
+  @Test
+  @DisplayName("Should propagate ResourceNotFoundException for an unknown stock item SKU")
+  void shouldPropagateNotFoundBySku() {
+    var sku = "UNKNOWN-999-PART";
+    var exception =
+        new ResourceNotFoundException("Stock item with SKU UNKNOWN-999-PART was not found.");
+    given(stockItemService.getStockItemBySku(sku)).willThrow(exception);
+
+    assertThatThrownBy(() -> controller.getStockItemBySku(sku)).isSameAs(exception);
+    then(stockItemMapper).shouldHaveNoInteractions();
+  }
 
   @Test
   @DisplayName("Should create stock item and return 201 with Location header")
@@ -102,7 +152,7 @@ class StockControllerTest {
 
     // Then
     assertThat(result.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    assertThat(result.getHeaders().getLocation()).isEqualTo(URI.create("/stock-items/10"));
+    assertThat(result.getHeaders().getLocation()).isEqualTo(URI.create("/v1/stocks/10"));
     assertThat(result.getBody()).isNotNull();
     assertThat(result.getBody().error()).isNull();
     assertThat(result.getBody().data()).isSameAs(expectedResponse);

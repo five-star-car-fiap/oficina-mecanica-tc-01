@@ -1,5 +1,6 @@
 package br.com.xpto.stock.application;
 
+import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.stock.domain.StockItem;
 import br.com.xpto.stock.persistence.StockItemJpaEntity;
 import br.com.xpto.stock.persistence.StockItemJpaRepository;
@@ -18,6 +19,28 @@ public class StockItemService {
       StockItemJpaRepository repository, StockItemPersistenceMapper persistenceMapper) {
     this.repository = repository;
     this.persistenceMapper = persistenceMapper;
+  }
+
+  @Transactional(readOnly = true)
+  public StockItem getStockItemById(long id) {
+    StockItemJpaEntity entity =
+        repository
+            .findById(id)
+            .orElseThrow(
+                () -> new ResourceNotFoundException(
+                    "Stock item with ID %d was not found.".formatted(id)));
+    return persistenceMapper.toDomain(entity);
+  }
+
+  @Transactional(readOnly = true)
+  public StockItem getStockItemBySku(String sku) {
+    StockItemJpaEntity entity =
+        repository
+            .findBySku(sku)
+            .orElseThrow(
+                () -> new ResourceNotFoundException(
+                    "Stock item with SKU %s was not found.".formatted(sku)));
+    return persistenceMapper.toDomain(entity);
   }
 
   @Transactional

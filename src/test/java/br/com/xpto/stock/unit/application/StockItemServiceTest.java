@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 
+import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.stock.application.CreateStockItemCommand;
 import br.com.xpto.stock.application.StockItemService;
 import br.com.xpto.stock.domain.StockItem;
@@ -18,6 +19,7 @@ import br.com.xpto.stock.persistence.StockItemJpaRepository;
 import br.com.xpto.stock.persistence.StockItemPersistenceMapper;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +38,52 @@ class StockItemServiceTest {
   @Mock private StockItemPersistenceMapper persistenceMapper;
 
   @InjectMocks private StockItemService service;
+
+  @Test
+  @DisplayName("Should return the mapped stock item for an existing ID")
+  void shouldReturnStockItemById() {
+    var entity = new StockItemJpaEntity();
+    var item = new StockItem();
+    given(repository.findById(1L)).willReturn(Optional.of(entity));
+    given(persistenceMapper.toDomain(entity)).willReturn(item);
+
+    assertThat(service.getStockItemById(1L)).isSameAs(item);
+  }
+
+  @Test
+  @DisplayName("Should throw ResourceNotFoundException for an unknown stock item ID")
+  void shouldThrowWhenStockItemIdDoesNotExist() {
+    given(repository.findById(999L)).willReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.getStockItemById(999L))
+        .isInstanceOf(ResourceNotFoundException.class)
+        .hasMessage("Stock item with ID 999 was not found.");
+    then(persistenceMapper).shouldHaveNoInteractions();
+  }
+
+  @Test
+  @DisplayName("Should return the mapped stock item for an existing SKU")
+  void shouldReturnStockItemBySku() {
+    var sku = "TECFIL-PSL55-PART";
+    var entity = new StockItemJpaEntity();
+    var item = new StockItem();
+    given(repository.findBySku(sku)).willReturn(Optional.of(entity));
+    given(persistenceMapper.toDomain(entity)).willReturn(item);
+
+    assertThat(service.getStockItemBySku(sku)).isSameAs(item);
+  }
+
+  @Test
+  @DisplayName("Should throw ResourceNotFoundException for an unknown stock item SKU")
+  void shouldThrowWhenStockItemSkuDoesNotExist() {
+    var sku = "UNKNOWN-999-PART";
+    given(repository.findBySku(sku)).willReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.getStockItemBySku(sku))
+        .isInstanceOf(ResourceNotFoundException.class)
+        .hasMessage("Stock item with SKU UNKNOWN-999-PART was not found.");
+    then(persistenceMapper).shouldHaveNoInteractions();
+  }
 
   @Test
   @DisplayName("Should create and persist stock item in expected mapper and repository order")
