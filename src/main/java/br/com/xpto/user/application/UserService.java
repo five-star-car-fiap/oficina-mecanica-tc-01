@@ -31,9 +31,10 @@ public class UserService {
 
   @Transactional(readOnly = true)
   public User getUserByCpf(String cpf) {
+    String normalizedCpf = cpf.replace(".", "").replace("-", "");
     UserJpaEntity entity =
         repository
-            .findByCpf(cpf)
+            .findByCpf(normalizedCpf)
             .orElseThrow(() ->
                 new ResourceNotFoundException("User with CPF %s was not found.".formatted(cpf)));
     return persistenceMapper.toDomain(entity);
@@ -41,9 +42,10 @@ public class UserService {
 
   @Transactional(readOnly = true)
   public User getUserByCnpj(String cnpj) {
+    String normalizedCnpj = cnpj.replace(".", "").replace("/", "").replace("-", "");
     UserJpaEntity entity =
         repository
-            .findByCnpj(cnpj)
+            .findByCnpj(normalizedCnpj)
             .orElseThrow(() ->
                 new ResourceNotFoundException("User with CNPJ %s was not found.".formatted(cnpj)));
     return persistenceMapper.toDomain(entity);

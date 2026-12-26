@@ -21,6 +21,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -112,14 +114,15 @@ class UserServiceTest {
     then(persistenceMapper).shouldHaveNoInteractions();
   }
 
-  @Test
-  @DisplayName("Should map the user found by CPF")
-  void shouldFindUserByCpf() {
+  @ParameterizedTest
+  @ValueSource(strings = {"01234567890", "012.345.678-90"})
+  @DisplayName("Should find the user by CPF with or without punctuation and preserve leading zeros")
+  void shouldFindUserByCpf(String cpf) {
     // Given
-    final var cpf = "52998224725";
+    final var normalizedCpf = "01234567890";
     final var entity = new UserJpaEntity.Builder().id(1L).build();
     final var expected = new User.Builder().id(1L).build();
-    given(repository.findByCpf(cpf)).willReturn(Optional.of(entity));
+    given(repository.findByCpf(normalizedCpf)).willReturn(Optional.of(entity));
     given(persistenceMapper.toDomain(entity)).willReturn(expected);
 
     // When
@@ -130,12 +133,12 @@ class UserServiceTest {
     then(persistenceMapper).should().toDomain(entity);
   }
 
-  @Test
-  @DisplayName("Should throw when no user matches the CPF")
-  void shouldFailWhenCpfDoesNotExist() {
+  @ParameterizedTest
+  @ValueSource(strings = {"52998224725", "529.982.247-25"})
+  @DisplayName("Should throw when no user matches the CPF with or without punctuation")
+  void shouldFailWhenCpfDoesNotExist(String cpf) {
     // Given
-    final var cpf = "52998224725";
-    given(repository.findByCpf(cpf)).willReturn(Optional.empty());
+    given(repository.findByCpf("52998224725")).willReturn(Optional.empty());
 
     // When
     final var error = catchThrowable(() -> service.getUserByCpf(cpf));
@@ -147,14 +150,15 @@ class UserServiceTest {
     then(persistenceMapper).shouldHaveNoInteractions();
   }
 
-  @Test
-  @DisplayName("Should map the user found by CNPJ")
-  void shouldFindUserByCnpj() {
+  @ParameterizedTest
+  @ValueSource(strings = {"04252011000110", "04.252.011/0001-10"})
+  @DisplayName("Should find the user by CNPJ with or without punctuation and preserve leading zeros")
+  void shouldFindUserByCnpj(String cnpj) {
     // Given
-    final var cnpj = "64257031000105";
+    final var normalizedCnpj = "04252011000110";
     final var entity = new UserJpaEntity.Builder().id(1L).build();
     final var expected = new User.Builder().id(1L).build();
-    given(repository.findByCnpj(cnpj)).willReturn(Optional.of(entity));
+    given(repository.findByCnpj(normalizedCnpj)).willReturn(Optional.of(entity));
     given(persistenceMapper.toDomain(entity)).willReturn(expected);
 
     // When
@@ -165,12 +169,12 @@ class UserServiceTest {
     then(persistenceMapper).should().toDomain(entity);
   }
 
-  @Test
-  @DisplayName("Should throw when no user matches the CNPJ")
-  void shouldFailWhenCnpjDoesNotExist() {
+  @ParameterizedTest
+  @ValueSource(strings = {"64257031000105", "64.257.031/0001-05"})
+  @DisplayName("Should throw when no user matches the CNPJ with or without punctuation")
+  void shouldFailWhenCnpjDoesNotExist(String cnpj) {
     // Given
-    final var cnpj = "64257031000105";
-    given(repository.findByCnpj(cnpj)).willReturn(Optional.empty());
+    given(repository.findByCnpj("64257031000105")).willReturn(Optional.empty());
 
     // When
     final var error = catchThrowable(() -> service.getUserByCnpj(cnpj));

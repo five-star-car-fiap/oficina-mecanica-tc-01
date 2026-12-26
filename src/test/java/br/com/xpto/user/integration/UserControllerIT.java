@@ -230,11 +230,38 @@ public class UserControllerIT {
     assertThat(error.fields()).isNull();
   }
 
+  @ParameterizedTest(name = "{0} with and without punctuation")
+  @CsvSource({
+    "cpf, 49628173022, 496.281.730-22, 1",
+    "cnpj, 64257031000105, 64.257.031/0001-05, 2"
+  })
+  @DisplayName("Should return 200 and the same user ID with and without document punctuation")
+  void shouldReturnSameUserWhenSearchingWithAndWithoutDocumentPunctuation(
+      String parameter, String unformattedDocument, String formattedDocument, long expectedId) {
+    // Given
+    final var uri = "/v1/users?" + parameter + "={document}";
+
+    // When
+    final var unformattedResponse =
+        restTemplate.exchange(
+            uri, HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, unformattedDocument);
+    final var formattedResponse =
+        restTemplate.exchange(
+            uri, HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE, formattedDocument);
+
+    // Then
+    final var unformattedUser = assertSuccess(unformattedResponse, HttpStatus.OK);
+    assertThat(unformattedUser.id()).isEqualTo(expectedId);
+    final var formattedUser = assertSuccess(formattedResponse, HttpStatus.OK);
+    assertThat(formattedUser.id()).isEqualTo(unformattedUser.id());
+  }
+
   @ParameterizedTest
   @CsvSource({
     "abc,Invalid CPF.",
     "123, Invalid CPF.",
     "12345678900, Invalid CPF.",
+    "496.281.730-23, Invalid CPF.",
     "'', CPF is required.",
     "' ', CPF is required."
   })
@@ -315,6 +342,7 @@ public class UserControllerIT {
     "abc,Invalid CNPJ.",
     "123, Invalid CNPJ.",
     "12345678000199, Invalid CNPJ.",
+    "64.257.031/0001-06, Invalid CNPJ.",
     "'', CNPJ is required.",
     "' ', CNPJ is required."
   })
