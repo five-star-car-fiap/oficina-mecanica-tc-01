@@ -10,5 +10,6 @@ CREATE TABLE vehicle
     created_at         DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at         DATETIME(6)  NULL     DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP(6),
 
-    CONSTRAINT chk_manuf_year_bigger_than_zero CHECK (manufacturing_year >= 0)
+    CONSTRAINT chk_manuf_year_bigger_than_zero CHECK (manufacturing_year >= 0),
+    CONSTRAINT uk_vehicle_plate UNIQUE(plate)
 );
