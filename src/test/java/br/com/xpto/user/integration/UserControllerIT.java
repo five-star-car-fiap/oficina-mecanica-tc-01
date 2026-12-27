@@ -231,10 +231,7 @@ public class UserControllerIT {
   }
 
   @ParameterizedTest(name = "{0} with and without punctuation")
-  @CsvSource({
-    "cpf, 49628173022, 496.281.730-22, 1",
-    "cnpj, 64257031000105, 64.257.031/0001-05, 2"
-  })
+  @CsvSource({"cpf, 49628173022, 496.281.730-22, 1", "cnpj, 64257031000105, 64.257.031/0001-05, 2"})
   @DisplayName("Should return 200 and the same user ID with and without document punctuation")
   void shouldReturnSameUserWhenSearchingWithAndWithoutDocumentPunctuation(
       String parameter, String unformattedDocument, String formattedDocument, long expectedId) {
@@ -369,8 +366,7 @@ public class UserControllerIT {
 
     // When
     final var response =
-        restTemplate.exchange(
-            uri, HttpMethod.POST, new HttpEntity<>(individual), SUCCESS_RESPONSE);
+        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(individual), SUCCESS_RESPONSE);
     final var lookup =
         restTemplate.exchange(
             "/v1/users?cpf={cpf}",
@@ -457,11 +453,11 @@ public class UserControllerIT {
     assertError(response, HttpStatus.CONFLICT, "A unique value is already in use.");
   }
 
-  @Test
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource({"POST, /v1/users", "PUT, /v1/users/1"})
   @DisplayName("Should return 400 with all validation errors including repeated fields")
-  void shouldReturnAllValidationsIncludingRepeatedFields() {
+  void shouldReturnAllValidationsIncludingRepeatedFields(String method, String uri) {
     // Given
-    final var uri = "/v1/users";
     ObjectNode body = objectMapper.valueToTree(individualRequest());
     body.remove("cpf");
     body.withObject("/contact").put("phone", "").put("email", "invalid");
@@ -469,7 +465,8 @@ public class UserControllerIT {
 
     // When
     final var response =
-        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+        restTemplate.exchange(
+            uri, HttpMethod.valueOf(method), new HttpEntity<>(body), ERROR_RESPONSE);
 
     // Then
     final var error = assertError(response, HttpStatus.BAD_REQUEST, "Invalid data.");
@@ -482,17 +479,18 @@ public class UserControllerIT {
             new FieldError("address.zipCode", "Invalid zip code."));
   }
 
-  @Test
-  @DisplayName("Should return 400 when creating a user with both CPF and CNPJ")
-  void shouldRejectRegistrationWithBothDocuments() {
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource({"POST, /v1/users", "PUT, /v1/users/1"})
+  @DisplayName("Should return 400 with both CPF and CNPJ")
+  void shouldRejectWithBothDocuments(String method, String uri) {
     // Given
-    final var uri = "/v1/users";
     ObjectNode body = objectMapper.valueToTree(individualRequest());
     body.put("cnpj", "64257036000138");
 
     // When
     final var response =
-        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+        restTemplate.exchange(
+            uri, HttpMethod.valueOf(method), new HttpEntity<>(body), ERROR_RESPONSE);
 
     // Then
     assertBadRequest(
@@ -636,10 +634,7 @@ public class UserControllerIT {
   }
 
   @ParameterizedTest
-  @CsvSource({
-    "cpf=49628173022, 52998224725, ",
-    "cnpj=64257031000105, , 64257036000138"
-  })
+  @CsvSource({"cpf=49628173022, 52998224725, ", "cnpj=64257031000105, , 64257036000138"})
   @DisplayName("Should return 422 and leave the user unchanged when the document changes")
   void shouldRejectDocumentChange(String query, String cpf, String cnpj) {
     // Given
@@ -691,20 +686,24 @@ public class UserControllerIT {
     assertError(response, HttpStatus.NOT_FOUND, "User with ID 999999 was not found.");
   }
 
-  @Test
-  @DisplayName("Should return 400 when updating without a document")
-  void shouldRejectUpdateWithoutDocument() {
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource({"POST, /v1/users", "PUT, /v1/users/1"})
+  @DisplayName("Should return 400 without a document")
+  void shouldRejectWithoutDocument(String method, String uri) {
     // Given
     final var request = new CreateUserRequest("Updated User", null, null, contact, address);
 
     // When
     final var response =
         restTemplate.exchange(
-            "/v1/users/1", HttpMethod.PUT, new HttpEntity<>(request), ERROR_RESPONSE);
+            uri, HttpMethod.valueOf(method), new HttpEntity<>(request), ERROR_RESPONSE);
 
     // Then
     assertBadRequest(
-        response, "Invalid data.", "request", "Either CPF or CNPJ must be provided, but not both.");
+        response,
+        "Invalid data.",
+        "documentValid",
+        "Either CPF or CNPJ must be provided, but not both.");
   }
 
   private UserResponse fetchUser(String uri) {
