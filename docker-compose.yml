@@ -13,7 +13,7 @@ services:
     volumes:
       - ~/.volume:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "test", "-ptest"]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "test", "-ptest" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -36,8 +36,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-test}
 
   postgres:
-    image: postgres:latest
-    profiles: [sonar]
+    image: postgres:19-alpine
+    profiles: [ sonar ]
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${SONAR_DB_USER:-sonar}
@@ -46,7 +46,7 @@ services:
     volumes:
       - sonarqube_postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      test: [ "CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"' ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -54,7 +54,7 @@ services:
 
   sonarqube:
     image: sonarqube:latest
-    profiles: [sonar]
+    profiles: [ sonar ]
     restart: unless-stopped
     depends_on:
       postgres:
