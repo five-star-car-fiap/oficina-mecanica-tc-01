@@ -211,7 +211,10 @@ class UserServiceTest {
     final var createdAt = LocalDateTime.of(2025, 1, 1, 12, 0);
     final var existing =
         new UserJpaEntity.Builder().id(1L).cpf(command.cpf()).createdAt(createdAt).build();
+    final var original =
+        new User.Builder().id(1L).cpf(command.cpf()).createdAt(createdAt).build();
     given(repository.findById(1L)).willReturn(Optional.of(existing));
+    given(persistenceMapper.toDomain(existing)).willReturn(original);
     final var entity = new UserJpaEntity.Builder().build();
     final var saved = new UserJpaEntity.Builder().id(1L).build();
     final var expected = new User.Builder().id(1L).build();
@@ -226,6 +229,7 @@ class UserServiceTest {
     final var order = inOrder(persistenceMapper, repository);
     final var captor = ArgumentCaptor.forClass(User.class);
     order.verify(repository).findById(1L);
+    order.verify(persistenceMapper).toDomain(existing);
     order.verify(persistenceMapper).toEntity(captor.capture());
     order.verify(repository).save(entity);
     order.verify(persistenceMapper).toDomain(saved);

@@ -17,14 +17,7 @@ public record User(
     return new User(null, name, cpf, cnpj, contact, address, LocalDateTime.now().withNano(0), null);
   }
 
-  public static User update(
-      long id,
-      String name,
-      String cpf,
-      String cnpj,
-      Contact contact,
-      Address address,
-      LocalDateTime createdAt) {
+  public User update(String name, Contact contact, Address address) {
     return new User(
         id, name, cpf, cnpj, contact, address, createdAt, LocalDateTime.now().withNano(0));
   }

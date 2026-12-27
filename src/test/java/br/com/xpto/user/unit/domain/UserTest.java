@@ -55,10 +55,11 @@ class UserTest {
         new Address(
             "Avenida dos Vingadores", "616", null, "05417000", "Pinheiros", "São Paulo", State.SP);
     final var createdAt = LocalDateTime.of(2025, 1, 1, 12, 0);
+    final var existing = new User(42L, "Original User", cpf, cnpj, null, null, createdAt, null);
     final var before = LocalDateTime.now().withNano(0);
 
     // When
-    final var user = User.update(42L, name, cpf, cnpj, contact, address, createdAt);
+    final var user = existing.update(name, contact, address);
 
     // Then
     assertThat(user.id()).isEqualTo(42L);

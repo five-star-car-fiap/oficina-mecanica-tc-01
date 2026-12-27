@@ -61,23 +61,13 @@ public class UserService {
   @Transactional
   public User update(Long id, CreateUserCommand command) {
     UserJpaEntity entity = findByIdOrThrow(id);
-
     if (!Objects.equals(command.cpf(), entity.getCpf())
         || !Objects.equals(command.cnpj(), entity.getCnpj())) {
       throw new ImmutableFieldException("CPF or CNPJ cannot be changed.");
     }
-
-    User user =
-        User.update(
-            entity.getId(),
-            command.name(),
-            entity.getCpf(),
-            entity.getCnpj(),
-            command.contact(),
-            command.address(),
-            entity.getCreatedAt());
-
-    UserJpaEntity saved = repository.save(persistenceMapper.toEntity(user));
+    User user = persistenceMapper.toDomain(entity);
+    User updatedUser = user.update(command.name(), command.contact(), command.address());
+    UserJpaEntity saved = repository.save(persistenceMapper.toEntity(updatedUser));
     return persistenceMapper.toDomain(saved);
   }
 
