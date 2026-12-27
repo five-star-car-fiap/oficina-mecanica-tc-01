@@ -22,12 +22,8 @@ public class UserService {
   }
 
   @Transactional(readOnly = true)
-  public User getUserById(long id) {
-    UserJpaEntity entity =
-        repository
-            .findById(id)
-            .orElseThrow(() ->
-                new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
+  public User getUserById(Long id) {
+    UserJpaEntity entity = findByIdOrThrow(id);
     return persistenceMapper.toDomain(entity);
   }
 
@@ -64,11 +60,7 @@ public class UserService {
 
   @Transactional
   public User update(Long id, CreateUserCommand command) {
-    UserJpaEntity entity =
-        repository
-            .findById(id)
-            .orElseThrow(() ->
-                new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
+    UserJpaEntity entity = findByIdOrThrow(id);
 
     if (!Objects.equals(command.cpf(), entity.getCpf())
         || !Objects.equals(command.cnpj(), entity.getCnpj())) {
@@ -87,5 +79,12 @@ public class UserService {
 
     UserJpaEntity saved = repository.save(persistenceMapper.toEntity(user));
     return persistenceMapper.toDomain(saved);
+  }
+
+  private UserJpaEntity findByIdOrThrow(Long id) {
+    return repository
+        .findById(id)
+        .orElseThrow(
+            () -> new ResourceNotFoundException("User with ID %d was not found.".formatted(id)));
   }
 }
