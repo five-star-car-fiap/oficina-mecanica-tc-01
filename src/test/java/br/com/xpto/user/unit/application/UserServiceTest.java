@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -154,7 +155,8 @@ class UserServiceTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"04252011000110", "04.252.011/0001-10"})
-  @DisplayName("Should find the user by CNPJ with or without punctuation and preserve leading zeros")
+  @DisplayName(
+      "Should find the user by CNPJ with or without punctuation and preserve leading zeros")
   void shouldFindUserByCnpj(String cnpj) {
     // Given
     final var normalizedCnpj = "04252011000110";
