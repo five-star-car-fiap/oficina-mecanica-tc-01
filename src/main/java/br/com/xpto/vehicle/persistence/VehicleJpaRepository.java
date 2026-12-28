@@ -9,7 +9,9 @@ public interface VehicleJpaRepository extends JpaRepository<VehicleJpaEntity, Lo
     List<VehicleJpaEntity> id(Long id);
 
     boolean existsByPlate(String plate);
+
     boolean existsByPlateAndIdNot(String plate, Long id);
+
     Optional<VehicleJpaEntity> findByPlate(String plate);
 
     List<VehicleJpaEntity> plate(String plate);
