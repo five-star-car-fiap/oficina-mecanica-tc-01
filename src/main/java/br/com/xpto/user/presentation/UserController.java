@@ -69,10 +69,10 @@ public class UserController {
   @GetMapping(params = {"!cpf", "!cnpj"})
   public ResponseEntity<ApiResponse<Page<UserResponse>>> listAll(
       @ValidPageable(
-              maxSize = 50,
+              maxSize = 100,
               allowedSortFields = {"name", "id"})
           @PageableDefault(
-              size = 10,
+              size = 20,
               sort = {"name", "id"})
           Pageable pageable) {
     Page<User> pageOfUsers = userService.listAll(pageable);
