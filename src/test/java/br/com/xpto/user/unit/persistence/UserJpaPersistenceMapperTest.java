@@ -9,8 +9,12 @@ import br.com.xpto.user.domain.User;
 import br.com.xpto.user.persistence.UserJpaEntity;
 import br.com.xpto.user.persistence.UserJpaPersistenceMapper;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @DisplayName("UserJpaPersistenceMapper - Unit Tests")
 class UserJpaPersistenceMapperTest {
@@ -62,5 +66,26 @@ class UserJpaPersistenceMapperTest {
     assertThat(user.contact()).isNull();
     assertThat(user.address()).isNull();
     assertThat(restored).usingRecursiveComparison().isEqualTo(entity);
+  }
+
+  @Test
+  @DisplayName("Should map each UserJpaEntity in order and preserve page metadata")
+  void shouldMapPage() {
+    // Given
+    final var pageable = PageRequest.of(1, 2, Sort.by("name"));
+    final var first =
+        new UserJpaEntity.Builder().id(7L).name("Steve Rogers").cpf("49628173022").build();
+    final var second =
+        new UserJpaEntity.Builder().id(3L).name("Tony Stark").cnpj("64257031000105").build();
+    final var page = new PageImpl<>(List.of(first, second), pageable, 9);
+
+    // When
+    final var result = mapper.toDomain(page);
+
+    // Then
+    assertThat(result.getContent())
+        .containsExactly(mapper.toDomain(first), mapper.toDomain(second));
+    assertThat(result.getPageable()).isEqualTo(pageable);
+    assertThat(result.getTotalElements()).isEqualTo(9);
   }
 }
