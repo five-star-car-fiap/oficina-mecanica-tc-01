@@ -10,8 +10,6 @@ import br.com.xpto.vehicle.presentation.request.UpdateVehicleRequest;
 import br.com.xpto.vehicle.presentation.response.VehicleResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
-import org.apache.coyote.Response;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,7 +18,7 @@ import java.util.List;
 
 
 @RestController
-@RequestMapping("v1/vehicles")
+@RequestMapping("/v1/vehicles")
 public class VehicleController {
     private final VehicleService vehicleService;
 
