@@ -596,6 +596,51 @@ public class UserControllerIT {
     assertBadRequest(response, "Invalid request body.", field, "Missing or invalid value.");
   }
 
+  @ParameterizedTest
+  @CsvSource({"/v1/users, 10", "/v1/users?size=3, 3", "/v1/users?size=50, 50"})
+  @DisplayName("Should use the default or requested page size")
+  void shouldListUsersWithPageSize(String uri, int expectedSize) {
+    final var response = restTemplate.getForEntity(uri, JsonNode.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    final var page = response.getBody().required("data");
+    assertThat(page.required("size").asInt()).isEqualTo(expectedSize);
+    assertThat(page.required("content").size()).isLessThanOrEqualTo(expectedSize);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"size=51", "sort=cpf", "'sort=name,asc&sort=createdAt,desc'"})
+  @DisplayName("Should reject oversized pages and unsupported sort fields")
+  void shouldRejectInvalidPagination(String query) {
+    // Given
+    final var uri = "/v1/users?" + query;
+
+    // When
+    final var response = restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(response, "Invalid data.", "pageable", "Invalid pagination parameters");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"name", "id"})
+  @DisplayName("Should honor descending order by name or id")
+  void shouldSortUsers(String field) {
+    final var response =
+        restTemplate.getForEntity("/v1/users?size=2&sort=" + field + ",desc", JsonNode.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    final var users = response.getBody().required("data").required("content");
+    assertThat(users.size()).isEqualTo(2);
+    if (field.equals("id")) {
+      assertThat(users.get(0).required(field).asLong())
+          .isGreaterThan(users.get(1).required(field).asLong());
+    } else {
+      assertThat(users.get(0).required(field).asText())
+          .isGreaterThanOrEqualTo(users.get(1).required(field).asText());
+    }
+  }
+
   private HttpEntity<String> jsonRequest(String json) {
     final var headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_JSON);
