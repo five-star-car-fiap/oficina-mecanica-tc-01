@@ -63,17 +63,23 @@ class PageableValidatorTest {
 
   static Stream<Arguments> invalidPages() {
     return Stream.of(
-        arguments("defaults", PageRequest.of(0, 51)),
-        arguments("defaults", PageRequest.of(0, 10, Sort.by("id"))),
-        arguments("custom", PageRequest.of(0, 11, Sort.by("name"))),
-        arguments("custom", PageRequest.of(0, 5, Sort.by("cpf"))),
-        arguments("custom", PageRequest.of(0, 5, Sort.by("id", "contact.email"))));
+        arguments("defaults", PageRequest.of(0, 51), "Page size must not exceed 50 items."),
+        arguments("defaults", PageRequest.of(0, 10, Sort.by("id")), "Sorting is not allowed."),
+        arguments("custom", PageRequest.of(0, 11, Sort.by("name")),
+            "Page size must not exceed 10 items."),
+        arguments("custom", PageRequest.of(0, 5, Sort.by("cpf")),
+            "Invalid sort field 'cpf'. Allowed fields are: name, id."),
+        arguments("custom", PageRequest.of(0, 5, Sort.by("id", "contact.email")),
+            "Invalid sort field 'contact.email'. Allowed fields are: name, id."),
+        arguments("custom", PageRequest.of(0, 5, Sort.by("{maxSize}")),
+            "Invalid sort field '{maxSize}'. Allowed fields are: name, id."));
   }
 
   @ParameterizedTest
   @MethodSource("invalidPages")
   @DisplayName("Should reject oversized pages or any sort field outside the configured set")
-  void shouldRejectInvalidPage(String method, Pageable pageable) throws NoSuchMethodException {
+  void shouldRejectInvalidPage(String method, Pageable pageable, String message)
+      throws NoSuchMethodException {
     // Given
     final var query = new Query();
     final var target = Query.class.getDeclaredMethod(method, Pageable.class);
@@ -84,7 +90,7 @@ class PageableValidatorTest {
     // Then
     assertThat(violations)
         .extracting(ConstraintViolation::getMessage)
-        .containsExactly("Invalid pagination parameters");
+        .containsExactly(message);
   }
 
   private static class Query {
