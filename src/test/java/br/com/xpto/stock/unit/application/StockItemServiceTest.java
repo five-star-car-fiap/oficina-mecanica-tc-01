@@ -19,6 +19,7 @@ import br.com.xpto.stock.persistence.StockItemJpaRepository;
 import br.com.xpto.stock.persistence.StockItemPersistenceMapper;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,9 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("StockItemService - Unit Tests")
@@ -38,6 +42,37 @@ class StockItemServiceTest {
   @Mock private StockItemPersistenceMapper persistenceMapper;
 
   @InjectMocks private StockItemService service;
+
+  @Test
+  @DisplayName("Should query stock items by page and ascending ID and preserve page totals")
+  void shouldListStockItemsInAscendingIdOrder() {
+    var pageable = PageRequest.of(1, 2, Sort.by(Sort.Direction.ASC, "id"));
+    var entity = new StockItemJpaEntity();
+    var item = new StockItem();
+    given(repository.findAll(pageable)).willReturn(new PageImpl<>(List.of(entity), pageable, 3));
+    given(persistenceMapper.toDomain(entity)).willReturn(item);
+
+    var result = service.listStockItems(1, 2);
+
+    assertThat(result.getPageable()).isEqualTo(pageable);
+    assertThat(result.getContent()).containsExactly(item);
+    assertThat(result.getTotalElements()).isEqualTo(3);
+    assertThat(result.getTotalPages()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("Should return an empty stock page when an out-of-range offset exceeds the JPA limit")
+  void shouldReturnEmptyStockPageForLargeOffset() {
+    given(repository.count()).willReturn(40L);
+
+    var result = service.listStockItems(Integer.MAX_VALUE, 20);
+
+    assertThat(result.getNumber()).isEqualTo(Integer.MAX_VALUE);
+    assertThat(result.getSize()).isEqualTo(20);
+    assertThat(result.getContent()).isEmpty();
+    assertThat(result.getTotalElements()).isEqualTo(40);
+    assertThat(result.getTotalPages()).isEqualTo(2);
+  }
 
   @Test
   @DisplayName("Should return the mapped stock item for an existing ID")
