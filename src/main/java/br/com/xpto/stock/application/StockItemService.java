@@ -40,12 +40,7 @@ public class StockItemService {
 
   @Transactional(readOnly = true)
   public StockItem getStockItemById(long id) {
-    StockItemJpaEntity entity =
-        repository
-            .findById(id)
-            .orElseThrow(
-                () -> new ResourceNotFoundException(
-                    "Stock item with ID %d was not found.".formatted(id)));
+    StockItemJpaEntity entity = repository.findById(id).orElseThrow(() -> stockItemNotFound(id));
     return persistenceMapper.toDomain(entity);
   }
 
@@ -78,7 +73,24 @@ public class StockItemService {
   }
 
   @Transactional
+  public StockItem update(UpdateStockItemCommand command) {
+    StockItemJpaEntity entity =
+        repository
+            .findByIdForUpdate(command.id())
+            .orElseThrow(() -> stockItemNotFound(command.id()));
+    StockItem item = persistenceMapper.toDomain(entity);
+    item.updateDetails(command.name(), command.unitPrice());
+    entity.updateDetails(item.name(), item.unitPrice());
+    repository.flush();
+    return persistenceMapper.toDomain(entity);
+  }
+
+  @Transactional
   public boolean existsBySku(String sku) {
     return repository.existsBySku(sku);
+  }
+
+  private ResourceNotFoundException stockItemNotFound(long id) {
+    return new ResourceNotFoundException("Stock item with ID %d was not found.".formatted(id));
   }
 }

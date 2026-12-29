@@ -1,6 +1,7 @@
 package br.com.xpto.stock.presentation;
 
 import br.com.xpto.stock.application.CreateStockItemCommand;
+import br.com.xpto.stock.application.UpdateStockItemCommand;
 import br.com.xpto.stock.domain.StockItem;
 import br.com.xpto.stock.domain.StockItemMeasureUnit;
 import br.com.xpto.stock.domain.StockItemType;
@@ -19,6 +20,10 @@ public class StockItemMapper {
         parseMeasureUnit(request.stockItemMeasureUnit()),
         request.totalBalance(),
         request.unitPrice());
+  }
+
+  public UpdateStockItemCommand toCommand(long id, UpdateStockItemRequest request) {
+    return new UpdateStockItemCommand(id, request.name(), request.unitPrice());
   }
 
   public StockItemResponse toResponse(StockItem item) {

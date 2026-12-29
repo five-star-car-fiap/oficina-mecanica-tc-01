@@ -6,6 +6,11 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 public class StockItem {
+  public static final int MAX_NAME_LENGTH = 255;
+  public static final String MAX_UNIT_PRICE = "9999999999.99";
+  public static final int UNIT_PRICE_FRACTION_DIGITS = 2;
+  private static final BigDecimal UNIT_PRICE_LIMIT = new BigDecimal(MAX_UNIT_PRICE);
+
   private Long id;
   private String sku;
   private String name;
@@ -67,6 +72,20 @@ public class StockItem {
         .createdAt(timestamp)
         .updatedAt(timestamp)
         .build();
+  }
+
+  public void updateDetails(String name, BigDecimal unitPrice) {
+    String validatedName = validateName(name);
+    if (name.length() > MAX_NAME_LENGTH) {
+      throw new IllegalArgumentException("name must have at most 255 characters");
+    }
+    BigDecimal validatedPrice = validateNonNegative(unitPrice, "unitPrice");
+    if (validatedPrice.compareTo(UNIT_PRICE_LIMIT) > 0
+        || validatedPrice.scale() > UNIT_PRICE_FRACTION_DIGITS) {
+      throw new IllegalArgumentException("unitPrice must fit DECIMAL(12,2)");
+    }
+    this.name = validatedName;
+    this.unitPrice = validatedPrice.setScale(UNIT_PRICE_FRACTION_DIGITS);
   }
 
   public BigDecimal availableBalance() {

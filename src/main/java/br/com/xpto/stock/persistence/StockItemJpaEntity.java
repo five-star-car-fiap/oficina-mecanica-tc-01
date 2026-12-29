@@ -16,9 +16,11 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "stock_item")
+@DynamicUpdate
 public class StockItemJpaEntity {
 
   @Id
@@ -119,6 +121,11 @@ public class StockItemJpaEntity {
   @PreUpdate
   protected void onUpdate() {
     this.updatedAt = LocalDateTime.now();
+  }
+
+  public void updateDetails(String name, BigDecimal unitPrice) {
+    this.name = name;
+    this.unitPrice = unitPrice;
   }
 
   public Long getId() {

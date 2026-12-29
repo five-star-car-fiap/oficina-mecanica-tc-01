@@ -12,12 +12,56 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("StockItem - Unit Tests")
 class StockItemTest {
 
   private static final LocalDateTime FIXED_TIME = LocalDateTime.of(2026, 12, 19, 18, 0, 0);
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0.00", "9999999999.99"})
+  @DisplayName("Should update stock item details at the supported price limits")
+  void shouldUpdateStockItemDetails(String price) {
+    var item =
+        StockItem.createNew(
+            "TECFIL-PSL55-PART",
+            "Original stock item",
+            StockItemType.PART,
+            StockItemMeasureUnit.UNIT,
+            BigDecimal.ONE,
+            BigDecimal.TEN,
+            FIXED_TIME);
+    var name = "A".repeat(255);
+
+    item.updateDetails(name, new BigDecimal(price));
+
+    assertThat(item.name()).isEqualTo(name);
+    assertThat(item.unitPrice()).isEqualByComparingTo(price);
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"-0.01", "10000000000.00", "0.001"})
+  @DisplayName("Should preserve stock item details when the new price is invalid")
+  void shouldRejectInvalidUpdatePrice(String price) {
+    var item =
+        StockItem.createNew(
+            "TECFIL-PSL55-PART",
+            "Original stock item",
+            StockItemType.PART,
+            StockItemMeasureUnit.UNIT,
+            BigDecimal.ONE,
+            BigDecimal.TEN,
+            FIXED_TIME);
+    var unitPrice = price == null ? null : new BigDecimal(price);
+
+    assertThatThrownBy(() -> item.updateDetails("Updated stock item", unitPrice))
+        .isInstanceOfAny(IllegalArgumentException.class, NullPointerException.class);
+    assertThat(item.name()).isEqualTo("Original stock item");
+    assertThat(item.unitPrice()).isEqualByComparingTo(BigDecimal.TEN);
+  }
 
   @Test
   @DisplayName("Should support default constructor with all fields initialized to null")

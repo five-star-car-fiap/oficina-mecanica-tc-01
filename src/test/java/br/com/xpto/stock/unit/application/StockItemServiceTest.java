@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.stock.application.CreateStockItemCommand;
 import br.com.xpto.stock.application.StockItemService;
+import br.com.xpto.stock.application.UpdateStockItemCommand;
 import br.com.xpto.stock.domain.StockItem;
 import br.com.xpto.stock.domain.StockItemMeasureUnit;
 import br.com.xpto.stock.domain.StockItemType;
@@ -196,6 +197,49 @@ class StockItemServiceTest {
     then(persistenceMapper).should(never()).toEntity(any());
     then(repository).should(never()).save(any());
     then(persistenceMapper).should(never()).toDomain(any());
+  }
+
+  @Test
+  @DisplayName("Should update the managed stock item and flush before mapping the response")
+  void shouldUpdateStockItem() {
+    var unitPrice = new BigDecimal("92.75");
+    var command = new UpdateStockItemCommand(1L, " Updated stock item ", unitPrice);
+    var entity =
+        StockItemJpaEntity.builder()
+            .id(1L)
+            .sku("TECFIL-PSL55-PART")
+            .name("Original stock item")
+            .stockItemType(StockItemType.PART)
+            .stockItemMeasureUnit(StockItemMeasureUnit.UNIT)
+            .build();
+    var item = new StockItemPersistenceMapper().toDomain(entity);
+    var updated = new StockItem();
+    given(repository.findByIdForUpdate(1L)).willReturn(Optional.of(entity));
+    given(persistenceMapper.toDomain(entity)).willReturn(item, updated);
+
+    var result = service.update(command);
+
+    assertThat(result).isSameAs(updated);
+    assertThat(entity.getName()).isEqualTo("Updated stock item");
+    assertThat(entity.getUnitPrice()).isEqualByComparingTo(unitPrice);
+    InOrder order = inOrder(repository, persistenceMapper);
+    order.verify(repository).findByIdForUpdate(1L);
+    order.verify(persistenceMapper).toDomain(entity);
+    order.verify(repository).flush();
+    order.verify(persistenceMapper).toDomain(entity);
+  }
+
+  @Test
+  @DisplayName("Should throw ResourceNotFoundException when the stock item to update does not exist")
+  void shouldThrowWhenStockItemToUpdateDoesNotExist() {
+    var command = new UpdateStockItemCommand(999L, "Updated stock item", BigDecimal.ZERO);
+    given(repository.findByIdForUpdate(999L)).willReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.update(command))
+        .isInstanceOf(ResourceNotFoundException.class)
+        .hasMessage("Stock item with ID 999 was not found.");
+    then(repository).should(never()).flush();
+    then(persistenceMapper).shouldHaveNoInteractions();
   }
 
   @Test

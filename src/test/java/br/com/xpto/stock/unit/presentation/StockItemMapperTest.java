@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.xpto.stock.application.CreateStockItemCommand;
+import br.com.xpto.stock.application.UpdateStockItemCommand;
 import br.com.xpto.stock.domain.StockItem;
 import br.com.xpto.stock.domain.StockItemMeasureUnit;
 import br.com.xpto.stock.domain.StockItemType;
@@ -11,6 +12,7 @@ import br.com.xpto.stock.presentation.CreateStockItemRequest;
 import br.com.xpto.stock.presentation.StockItemMapper;
 import br.com.xpto.stock.presentation.StockItemResponse;
 import br.com.xpto.stock.presentation.StockPageResponse;
+import br.com.xpto.stock.presentation.UpdateStockItemRequest;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -56,6 +58,16 @@ class StockItemMapperTest {
     assertThat(command.stockItemMeasureUnit()).isEqualTo(StockItemMeasureUnit.UNIT);
     assertThat(command.totalBalance()).isEqualByComparingTo("30.000");
     assertThat(command.unitPrice()).isEqualByComparingTo("48.90");
+  }
+
+  @Test
+  @DisplayName("Should map the ID and update request to a stock item update command")
+  void shouldMapUpdateRequestToCommand() {
+    var request = new UpdateStockItemRequest("Updated stock item", new BigDecimal("92.75"));
+
+    var command = mapper.toCommand(1L, request);
+
+    assertThat(command).isEqualTo(new UpdateStockItemCommand(1L, request.name(), request.unitPrice()));
   }
 
   @ParameterizedTest
