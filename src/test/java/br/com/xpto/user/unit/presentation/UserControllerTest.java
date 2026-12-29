@@ -18,6 +18,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,5 +56,29 @@ class UserControllerTest {
     order.verify(mapper).toCommand(request);
     order.verify(service).create(command);
     order.verify(mapper).toResponse(user);
+  }
+
+  @Test
+  @DisplayName("Should forward pagination and sorting and return the mapped page")
+  void shouldListUsers() {
+    // Given
+    final var pageable = PageRequest.of(2, 50, Sort.by("name", "id"));
+    final var users = Page.<User>empty(pageable);
+    final var responses = Page.<UserResponse>empty(pageable);
+    given(service.listAll(pageable)).willReturn(users);
+    given(mapper.toResponse(users)).willReturn(responses);
+
+    // When
+    final var response = controller.listAll(pageable);
+
+    // Then
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    final var body = response.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.error()).isNull();
+    assertThat(body.data()).isSameAs(responses);
+    final var order = inOrder(service, mapper);
+    order.verify(service).listAll(pageable);
+    order.verify(mapper).toResponse(users);
   }
 }

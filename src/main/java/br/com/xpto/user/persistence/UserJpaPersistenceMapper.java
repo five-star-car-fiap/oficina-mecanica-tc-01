@@ -3,6 +3,7 @@ package br.com.xpto.user.persistence;
 import br.com.xpto.user.domain.Address;
 import br.com.xpto.user.domain.Contact;
 import br.com.xpto.user.domain.User;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,6 +20,10 @@ public class UserJpaPersistenceMapper {
         .createdAt(entity.getCreatedAt())
         .updatedAt(entity.getUpdatedAt())
         .build();
+  }
+
+  public Page<User> toDomain(Page<UserJpaEntity> entities) {
+    return entities.map(this::toDomain);
   }
 
   private Contact toContactDomain(ContactJpaEmbeddable contact) {

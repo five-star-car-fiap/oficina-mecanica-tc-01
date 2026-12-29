@@ -17,6 +17,7 @@ import br.com.xpto.user.domain.User;
 import br.com.xpto.user.persistence.UserJpaEntity;
 import br.com.xpto.user.persistence.UserJpaPersistenceMapper;
 import br.com.xpto.user.persistence.UserJpaRepository;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("UserService - Unit Tests")
@@ -184,5 +189,44 @@ class UserServiceTest {
         .isInstanceOf(ResourceNotFoundException.class)
         .hasMessage("User with CNPJ %s was not found.", cnpj);
     then(persistenceMapper).shouldHaveNoInteractions();
+  }
+
+  @Test
+  @DisplayName("Should fetch the requested page and return the mapped users")
+  void shouldListUsers() {
+    // Given
+    final var pageable = PageRequest.of(1, 1, Sort.by("name"));
+    final var entity = new UserJpaEntity.Builder().id(2L).build();
+    final var user = new User.Builder().id(2L).build();
+    final var entities = new PageImpl<>(List.of(entity), pageable, 3);
+    final var expected = new PageImpl<>(List.of(user), pageable, 3);
+    given(repository.findAll(pageable)).willReturn(entities);
+    given(persistenceMapper.toDomain(entities)).willReturn(expected);
+
+    // When
+    final var result = service.listAll(pageable);
+
+    // Then
+    final var order = inOrder(repository, persistenceMapper);
+    order.verify(repository).findAll(pageable);
+    order.verify(persistenceMapper).toDomain(entities);
+    assertThat(result).isSameAs(expected);
+  }
+
+  @Test
+  @DisplayName("Should return an empty page when no users exist")
+  void shouldListUsersWhenEmpty() {
+    // Given
+    final var pageable = PageRequest.of(0, 10);
+    final var entities = Page.<UserJpaEntity>empty(pageable);
+    final var expected = Page.<User>empty(pageable);
+    given(repository.findAll(pageable)).willReturn(entities);
+    given(persistenceMapper.toDomain(entities)).willReturn(expected);
+
+    // When
+    final var result = service.listAll(pageable);
+
+    // Then
+    assertThat(result).isSameAs(expected);
   }
 }

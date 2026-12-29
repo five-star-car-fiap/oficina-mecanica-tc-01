@@ -596,6 +596,73 @@ public class UserControllerIT {
     assertBadRequest(response, "Invalid request body.", field, "Missing or invalid value.");
   }
 
+  @ParameterizedTest
+  @CsvSource({"/v1/users, 10", "/v1/users?size=3, 3", "/v1/users?size=50, 50"})
+  @DisplayName("Should use the default or requested page size")
+  void shouldListUsersWithPageSize(String uri, int expectedSize) {
+    final var response = restTemplate.getForEntity(uri, JsonNode.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    final var page = response.getBody().required("data");
+    assertThat(page.required("size").asInt()).isEqualTo(expectedSize);
+    assertThat(page.required("content").size()).isLessThanOrEqualTo(expectedSize);
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+    "size=51 | size | Page size must not exceed 50 items.",
+    "sort=cpf | sort | Invalid sort field 'cpf'. Allowed fields are: name, id.",
+    "sort=name,asc&sort=createdAt,desc | sort | Invalid sort field 'createdAt'. Allowed fields are: name, id."
+  })
+  @DisplayName("Should reject oversized pages and unsupported sort fields")
+  void shouldRejectInvalidPagination(String query, String field, String message) {
+    // Given
+    final var uri = "/v1/users?" + query;
+
+    // When
+    final var response = restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(response, "Invalid data.", field, message);
+  }
+
+  @Test
+  @DisplayName("Should report oversized pages and all invalid sort fields together")
+  void shouldReportAllPaginationErrors() {
+    // Given
+    final var uri = "/v1/users?size=100&sort=cpf,asc&sort=email,desc";
+
+    // When
+    final var response = restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE);
+
+    // Then
+    final var error = assertError(response, HttpStatus.BAD_REQUEST, "Invalid data.");
+    assertThat(error.fields())
+        .containsExactlyInAnyOrder(
+            new FieldError("size", "Page size must not exceed 50 items."),
+            new FieldError("sort", "Invalid sort field 'cpf'. Allowed fields are: name, id."),
+            new FieldError("sort", "Invalid sort field 'email'. Allowed fields are: name, id."));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"name", "id"})
+  @DisplayName("Should honor descending order by name or id")
+  void shouldSortUsers(String field) {
+    final var response =
+        restTemplate.getForEntity("/v1/users?size=2&sort=" + field + ",desc", JsonNode.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    final var users = response.getBody().required("data").required("content");
+    assertThat(users.size()).isEqualTo(2);
+    if (field.equals("id")) {
+      assertThat(users.get(0).required(field).asLong())
+          .isGreaterThan(users.get(1).required(field).asLong());
+    } else {
+      assertThat(users.get(0).required(field).asText())
+          .isGreaterThanOrEqualTo(users.get(1).required(field).asText());
+    }
+  }
+
   private HttpEntity<String> jsonRequest(String json) {
     final var headers = new HttpHeaders();
     headers.setContentType(MediaType.APPLICATION_JSON);
