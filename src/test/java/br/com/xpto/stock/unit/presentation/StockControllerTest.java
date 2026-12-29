@@ -24,7 +24,6 @@ import br.com.xpto.stock.presentation.StockPageResponse;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDateTime;
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +31,7 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,19 +47,16 @@ class StockControllerTest {
   @InjectMocks private StockController controller;
 
   @Test
-  @DisplayName("Should return 200 and a stock page with mapped items and pagination metadata")
-  void shouldReturnStockPage(@Mock StockItemResponse expectedItem) {
-    var item = new StockItem();
-    var pageable = PageRequest.of(2, 5);
-    given(stockItemService.listStockItems(2, 5))
-        .willReturn(new PageImpl<>(List.of(item), pageable, 11));
-    given(stockItemMapper.toResponse(item)).willReturn(expectedItem);
+  @DisplayName("Should return 200 and the mapped stock page")
+  void shouldReturnStockPage(@Mock StockPageResponse expectedResponse) {
+    Page<StockItem> page = Page.empty(PageRequest.of(2, 5));
+    given(stockItemService.listStockItems(2, 5)).willReturn(page);
+    given(stockItemMapper.toPageResponse(page)).willReturn(expectedResponse);
 
     var result = controller.listStockItems(2, 5);
 
     assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(result.getBody())
-        .isEqualTo(ApiResponse.ok(new StockPageResponse(List.of(expectedItem), 2, 5, 11, 3)));
+    assertThat(result.getBody()).isEqualTo(ApiResponse.ok(expectedResponse));
   }
 
   @Test

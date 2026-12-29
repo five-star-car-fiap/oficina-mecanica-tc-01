@@ -64,15 +64,8 @@ public class StockController {
           @Min(1)
           @Max(100)
           int size) {
-    var items = stockItemService.listStockItems(page, size).map(stockItemMapper::toResponse);
-    var response =
-        new StockPageResponse(
-            items.getContent(),
-            items.getNumber(),
-            items.getSize(),
-            items.getTotalElements(),
-            items.getTotalPages());
-    return ResponseEntity.ok(ApiResponse.ok(response));
+    var items = stockItemService.listStockItems(page, size);
+    return ResponseEntity.ok(ApiResponse.ok(stockItemMapper.toPageResponse(items)));
   }
 
   @Operation(
