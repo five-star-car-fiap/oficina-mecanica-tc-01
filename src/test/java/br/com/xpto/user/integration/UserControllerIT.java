@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -130,16 +131,17 @@ public class UserControllerIT {
     assertThat(address.number()).isEqualTo(number);
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"GET", "DELETE"})
   @DisplayName("Should return 404 for an unknown user ID")
-  void shouldReturnError404WhenSearchingByNonExistentId() {
+  void shouldReturn404ForUnknownUserId(String method) {
     // Given
     final var id = 999L;
     final var uri = "/v1/users/{id}";
 
     // When
     final var response =
-        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE, id);
+        restTemplate.exchange(uri, HttpMethod.valueOf(method), HttpEntity.EMPTY, ERROR_RESPONSE, id);
 
     // Then
     final var error =
@@ -166,21 +168,24 @@ public class UserControllerIT {
 
   @ParameterizedTest
   @CsvSource({
-    "-1, Invalid data., User ID must be positive.",
-    "0, Invalid data., User ID must be positive.",
-    "1.5, Invalid parameter., Invalid parameter type.",
-    "9223372036854775808, Invalid parameter., Invalid parameter type.",
-    "'abc', Invalid parameter., Invalid parameter type."
+    "GET, -1, Invalid data., User ID must be positive.",
+    "GET, 0, Invalid data., User ID must be positive.",
+    "GET, 1.5, Invalid parameter., Invalid parameter type.",
+    "GET, 9223372036854775808, Invalid parameter., Invalid parameter type.",
+    "GET, 'abc', Invalid parameter., Invalid parameter type.",
+    "DELETE, -1, Invalid data., User ID must be positive.",
+    "DELETE, 0, Invalid data., User ID must be positive.",
+    "DELETE, abc, Invalid parameter., Invalid parameter type."
   })
   @DisplayName("Should return 400 for an invalid user ID")
-  void shouldReturnError400WhenSearchingByInvalidId(
-      String id, String expectedSummary, String expectedMessage) {
+  void shouldReturn400ForInvalidUserId(
+      String method, String id, String expectedSummary, String expectedMessage) {
     // Given
     final var uri = "/v1/users/{id}";
 
     // When
     final var response =
-        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE, id);
+        restTemplate.exchange(uri, HttpMethod.valueOf(method), HttpEntity.EMPTY, ERROR_RESPONSE, id);
 
     // Then
     final var error = assertError(response, HttpStatus.BAD_REQUEST, expectedSummary);
@@ -775,6 +780,34 @@ public class UserControllerIT {
         "Invalid data.",
         "documentValid",
         "Either CPF or CNPJ must be provided, but not both.");
+  }
+
+  @Test
+  @DisplayName("Should return 204 on deletion and 404 on subsequent lookup")
+  void shouldDeleteUser() {
+    // Given
+    final var request =
+        new CreateUserRequest(
+            "Clint Barton",
+            "39053344705",
+            null,
+            new ContactRequest("11990001199", "clint.barton.delete@example.com"),
+            address);
+    final var created =
+        assertSuccess(
+            restTemplate.exchange(
+                "/v1/users", HttpMethod.POST, new HttpEntity<>(request), SUCCESS_RESPONSE),
+            HttpStatus.CREATED);
+    final var uri = "/v1/users/" + created.id();
+
+    // When
+    final var response = restTemplate.exchange(uri, HttpMethod.DELETE, HttpEntity.EMPTY, String.class);
+
+    // Then
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(response.getBody()).isNull();
+    final var lookup = restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE);
+    assertError(lookup, HttpStatus.NOT_FOUND, "User with ID %d was not found.".formatted(created.id()));
   }
 
   private static LocalDateTime databaseTimestamp(LocalDateTime timestamp) {
