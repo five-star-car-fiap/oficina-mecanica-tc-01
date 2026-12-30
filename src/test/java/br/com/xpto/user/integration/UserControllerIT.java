@@ -14,6 +14,8 @@ import br.com.xpto.user.presentation.UserResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -387,7 +389,8 @@ public class UserControllerIT {
     assertThat(created.contact().phone()).isEqualTo(individual.contact().phone());
     assertThat(created.contact().email()).isEqualTo(individual.contact().email());
     final var found = assertSuccess(lookup, HttpStatus.OK);
-    assertThat(found).isEqualTo(created);
+    assertThat(created.updatedAt()).isEqualTo(created.createdAt());
+    assertPersistedUser(found, created);
   }
 
   @Test
@@ -426,7 +429,8 @@ public class UserControllerIT {
     assertThat(created.contact().phone()).isEqualTo(company.contact().phone());
     assertThat(created.contact().email()).isEqualTo(company.contact().email());
     final var found = assertSuccess(lookup, HttpStatus.OK);
-    assertThat(found).isEqualTo(created);
+    assertThat(created.updatedAt()).isEqualTo(created.createdAt());
+    assertPersistedUser(found, created);
   }
 
   @ParameterizedTest(name = "Duplicate {0} returns HTTP 409")
@@ -623,20 +627,20 @@ public class UserControllerIT {
     // Then
     final var updated = assertSuccess(response, HttpStatus.OK);
     assertThat(updated.id()).isEqualTo(created.id());
-    assertThat(updated.createdAt()).isEqualTo(created.createdAt());
-    assertThat(updated.updatedAt()).isNotNull();
+    assertThat(updated.createdAt()).isEqualTo(databaseTimestamp(created.createdAt()));
+    assertThat(updated.updatedAt()).isAfter(created.updatedAt());
     assertThat(updated.cpf()).isEqualTo(cpf);
     assertThat(updated.cnpj()).isEqualTo(cnpj);
     assertThat(updated.name()).isEqualTo(request.name());
     assertThat(updated.contact()).usingRecursiveComparison().isEqualTo(newContact);
     assertThat(updated.address()).usingRecursiveComparison().isEqualTo(newAddress);
-    assertThat(fetchUser(uri)).isEqualTo(updated);
+    assertPersistedUser(fetchUser(uri), updated);
   }
 
   @ParameterizedTest
-  @CsvSource({"cpf=49628173022, 52998224725, ", "cnpj=64257031000105, , 64257036000138"})
-  @DisplayName("Should return 422 and leave the user unchanged when the document changes")
-  void shouldRejectDocumentChange(String query, String cpf, String cnpj) {
+  @CsvSource({"cpf=49628173022, , 64257036000138", "cnpj=64257031000105, 52998224725, "})
+  @DisplayName("Should return 422 and leave the user unchanged when the person type changes")
+  void shouldRejectPersonTypeChange(String query, String cpf, String cnpj) {
     // Given
     final var existing = fetchUser("/v1/users?" + query);
     final var uri = "/v1/users/" + existing.id();
@@ -647,7 +651,7 @@ public class UserControllerIT {
         restTemplate.exchange(uri, HttpMethod.PUT, new HttpEntity<>(request), ERROR_RESPONSE);
 
     // Then
-    assertError(response, HttpStatus.UNPROCESSABLE_ENTITY, "CPF or CNPJ cannot be changed.");
+    assertError(response, HttpStatus.UNPROCESSABLE_ENTITY, "Person type cannot be changed.");
     assertThat(fetchUser(uri)).isEqualTo(existing);
   }
 
@@ -704,6 +708,20 @@ public class UserControllerIT {
         "Invalid data.",
         "documentValid",
         "Either CPF or CNPJ must be provided, but not both.");
+  }
+
+  private static LocalDateTime databaseTimestamp(LocalDateTime timestamp) {
+    // TIMESTAMP rounds the nanoseconds returned by the JPA callbacks to microseconds.
+    return timestamp.plusNanos(500).truncatedTo(ChronoUnit.MICROS);
+  }
+
+  private static void assertPersistedUser(UserResponse found, UserResponse saved) {
+    assertThat(found)
+        .usingRecursiveComparison()
+        .ignoringFields("createdAt", "updatedAt")
+        .isEqualTo(saved);
+    assertThat(found.createdAt()).isEqualTo(databaseTimestamp(saved.createdAt()));
+    assertThat(found.updatedAt()).isEqualTo(databaseTimestamp(saved.updatedAt()));
   }
 
   private UserResponse fetchUser(String uri) {
