@@ -2,6 +2,7 @@ package br.com.xpto.user.unit.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.inOrder;
 
 import br.com.xpto.user.application.CreateUserCommand;
@@ -80,5 +81,20 @@ class UserControllerTest {
     final var order = inOrder(service, mapper);
     order.verify(service).listAll(pageable);
     order.verify(mapper).toResponse(users);
+  }
+
+  @Test
+  @DisplayName("Should forward the user ID for deletion and return 204 without a body")
+  void shouldDeleteUser() {
+    // Given
+    final var id = 42L;
+
+    // When
+    final var response = controller.delete(id);
+
+    // Then
+    then(service).should().delete(id);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(response.getBody()).isNull();
   }
 }
