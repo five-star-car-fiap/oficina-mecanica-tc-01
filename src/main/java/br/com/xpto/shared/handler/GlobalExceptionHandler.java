@@ -1,6 +1,7 @@
 package br.com.xpto.shared.handler;
 
 import br.com.xpto.shared.exception.DuplicatedResourceException;
+import br.com.xpto.shared.exception.InvalidReferenceException;
 import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.shared.presentation.ApiResponse;
 import com.fasterxml.jackson.core.JsonParseException;
@@ -72,6 +73,14 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<ApiResponse<Object>> handleResourceNotFound(ResourceNotFoundException ex) {
     return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error(ex.getMessage()));
+  }
+
+  @ExceptionHandler(InvalidReferenceException.class)
+  public ResponseEntity<ApiResponse<Object>> handleInvalidReference(InvalidReferenceException ex) {
+    ApiResponse.FieldError fieldError = new ApiResponse.FieldError(ex.field(), ex.getMessage());
+
+    return ResponseEntity.unprocessableEntity()
+        .body(ApiResponse.error("Invalid reference.", List.of(fieldError)));
   }
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
