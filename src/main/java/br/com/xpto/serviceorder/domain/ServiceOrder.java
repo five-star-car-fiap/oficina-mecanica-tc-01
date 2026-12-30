@@ -6,8 +6,10 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 public class ServiceOrder {
+  private static final int REPORTED_PROBLEM_MAX_LENGTH = 1000;
+
   private Long id;
-  private Long userId;
+  private Long customerId;
   private Long vehicleId;
   private ServiceOrderStatus status;
   private String reportedProblem;
@@ -18,15 +20,15 @@ public class ServiceOrder {
 
   public ServiceOrder(
       Long id,
-      Long userId,
+      Long customerId,
       Long vehicleId,
       ServiceOrderStatus status,
       String reportedProblem,
       String diagnosis,
       LocalDateTime createdAt) {
     this.id = id;
-    this.userId = Objects.requireNonNull(userId, "userId is required");
-    this.vehicleId = Objects.requireNonNull(vehicleId, "vehicleId is required");
+    this.customerId = validateId(customerId, "customerId");
+    this.vehicleId = validateId(vehicleId, "vehicleId");
     this.status = Objects.requireNonNull(status, "status is required");
     this.reportedProblem = validateReportedProblem(reportedProblem);
     this.diagnosis = diagnosis;
@@ -34,10 +36,10 @@ public class ServiceOrder {
   }
 
   public static ServiceOrder createNew(
-      Long userId, Long vehicleId, String reportedProblem, LocalDateTime createdAt) {
+      Long customerId, Long vehicleId, String reportedProblem, LocalDateTime createdAt) {
     LocalDateTime timestamp = Objects.requireNonNull(createdAt, "createdAt is required");
     return new Builder()
-        .userId(userId)
+        .customerId(customerId)
         .vehicleId(vehicleId)
         .status(AWAITING_VEHICLE_DROP_OFF)
         .reportedProblem(reportedProblem)
@@ -49,8 +51,8 @@ public class ServiceOrder {
     return id;
   }
 
-  public Long userId() {
-    return userId;
+  public Long customerId() {
+    return customerId;
   }
 
   public Long vehicleId() {
@@ -73,16 +75,29 @@ public class ServiceOrder {
     return createdAt;
   }
 
+  private static Long validateId(Long value, String field) {
+    Objects.requireNonNull(value, field + " is required");
+    if (value <= 0) {
+      throw new IllegalArgumentException(field + " must be greater than zero");
+    }
+    return value;
+  }
+
   private static String validateReportedProblem(String value) {
     if (value == null || value.isBlank()) {
       throw new IllegalArgumentException("reportedProblem must not be blank");
     }
-    return value.trim();
+    String trimmed = value.trim();
+    if (trimmed.length() > REPORTED_PROBLEM_MAX_LENGTH) {
+      throw new IllegalArgumentException(
+          "reportedProblem must have at most %d characters".formatted(REPORTED_PROBLEM_MAX_LENGTH));
+    }
+    return trimmed;
   }
 
   public static class Builder {
     private Long id;
-    private Long userId;
+    private Long customerId;
     private Long vehicleId;
     private ServiceOrderStatus status;
     private String reportedProblem;
@@ -94,8 +109,8 @@ public class ServiceOrder {
       return this;
     }
 
-    public Builder userId(Long userId) {
-      this.userId = userId;
+    public Builder customerId(Long customerId) {
+      this.customerId = customerId;
       return this;
     }
 
@@ -125,7 +140,8 @@ public class ServiceOrder {
     }
 
     public ServiceOrder build() {
-      return new ServiceOrder(id, userId, vehicleId, status, reportedProblem, diagnosis, createdAt);
+      return new ServiceOrder(
+          id, customerId, vehicleId, status, reportedProblem, diagnosis, createdAt);
     }
   }
 }
