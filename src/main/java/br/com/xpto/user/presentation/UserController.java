@@ -15,6 +15,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -102,5 +103,12 @@ public class UserController {
     UserResponse response = userMapper.toResponse(user);
 
     return ResponseEntity.ok(ApiResponse.ok(response));
+  }
+
+  @DeleteMapping("/{id}")
+  public ResponseEntity<Void> delete(
+      @PathVariable @Positive(message = "User ID must be positive.") Long id) {
+    userService.delete(id);
+    return ResponseEntity.noContent().build();
   }
 }
