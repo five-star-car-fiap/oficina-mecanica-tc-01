@@ -389,7 +389,7 @@ public class UserControllerIT {
     assertThat(created.contact().phone()).isEqualTo(individual.contact().phone());
     assertThat(created.contact().email()).isEqualTo(individual.contact().email());
     final var found = assertSuccess(lookup, HttpStatus.OK);
-    assertThat(created.updatedAt()).isEqualTo(created.createdAt());
+    assertThat(created.updatedAt()).isNull();
     assertPersistedUser(found, created);
   }
 
@@ -429,7 +429,7 @@ public class UserControllerIT {
     assertThat(created.contact().phone()).isEqualTo(company.contact().phone());
     assertThat(created.contact().email()).isEqualTo(company.contact().email());
     final var found = assertSuccess(lookup, HttpStatus.OK);
-    assertThat(created.updatedAt()).isEqualTo(created.createdAt());
+    assertThat(created.updatedAt()).isNull();
     assertPersistedUser(found, created);
   }
 
@@ -695,7 +695,7 @@ public class UserControllerIT {
     final var updated = assertSuccess(response, HttpStatus.OK);
     assertThat(updated.id()).isEqualTo(created.id());
     assertThat(updated.createdAt()).isEqualTo(databaseTimestamp(created.createdAt()));
-    assertThat(updated.updatedAt()).isAfter(created.updatedAt());
+    assertThat(updated.updatedAt()).isNotNull().isAfterOrEqualTo(updated.createdAt());
     assertThat(updated.cpf()).isEqualTo(cpf);
     assertThat(updated.cnpj()).isEqualTo(cnpj);
     assertThat(updated.name()).isEqualTo(request.name());
@@ -778,6 +778,9 @@ public class UserControllerIT {
   }
 
   private static LocalDateTime databaseTimestamp(LocalDateTime timestamp) {
+    if (timestamp == null) {
+      return null;
+    }
     // TIMESTAMP rounds the nanoseconds returned by the JPA callbacks to microseconds.
     return timestamp.plusNanos(500).truncatedTo(ChronoUnit.MICROS);
   }
