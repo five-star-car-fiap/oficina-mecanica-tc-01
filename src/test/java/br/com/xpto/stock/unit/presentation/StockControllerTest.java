@@ -20,6 +20,7 @@ import br.com.xpto.stock.presentation.CreateStockItemRequest;
 import br.com.xpto.stock.presentation.StockController;
 import br.com.xpto.stock.presentation.StockItemMapper;
 import br.com.xpto.stock.presentation.StockItemResponse;
+import br.com.xpto.stock.presentation.StockPageResponse;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDateTime;
@@ -30,6 +31,8 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -42,6 +45,19 @@ class StockControllerTest {
   @Mock private StockItemMapper stockItemMapper;
 
   @InjectMocks private StockController controller;
+
+  @Test
+  @DisplayName("Should return 200 and the mapped stock page")
+  void shouldReturnStockPage(@Mock StockPageResponse expectedResponse) {
+    Page<StockItem> page = Page.empty(PageRequest.of(2, 5));
+    given(stockItemService.listStockItems(2, 5)).willReturn(page);
+    given(stockItemMapper.toPageResponse(page)).willReturn(expectedResponse);
+
+    var result = controller.listStockItems(2, 5);
+
+    assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(result.getBody()).isEqualTo(ApiResponse.ok(expectedResponse));
+  }
 
   @Test
   @DisplayName("Should return 200 and the mapped stock item for an existing ID")

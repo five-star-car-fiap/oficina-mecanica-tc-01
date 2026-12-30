@@ -8,8 +8,12 @@ import br.com.xpto.user.presentation.AddressRequest;
 import br.com.xpto.user.presentation.ContactRequest;
 import br.com.xpto.user.presentation.CreateUserRequest;
 import br.com.xpto.user.presentation.UserMapper;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @DisplayName("UserMapper - Unit Tests")
 class UserMapperTest {
@@ -53,5 +57,26 @@ class UserMapperTest {
 
     // Then
     assertThat(response).usingRecursiveComparison().isEqualTo(user);
+  }
+
+  @Test
+  @DisplayName("Should map each User in order and preserve page metadata")
+  void shouldMapPage() {
+    // Given
+    final var pageable = PageRequest.of(1, 2, Sort.by("name"));
+    final var first =
+        new User.Builder().id(7L).name("Steve Rogers").cpf("49628173022").build();
+    final var second =
+        new User.Builder().id(3L).name("Tony Stark").cnpj("64257031000105").build();
+    final var page = new PageImpl<>(List.of(first, second), pageable, 9);
+
+    // When
+    final var result = mapper.toResponse(page);
+
+    // Then
+    assertThat(result.getContent())
+        .containsExactly(mapper.toResponse(first), mapper.toResponse(second));
+    assertThat(result.getPageable()).isEqualTo(pageable);
+    assertThat(result.getTotalElements()).isEqualTo(9);
   }
 }

@@ -1,6 +1,7 @@
 package br.com.xpto.user.presentation;
 
 import br.com.xpto.shared.presentation.ApiResponse;
+import br.com.xpto.shared.validation.ValidPageable;
 import br.com.xpto.user.application.CreateUserCommand;
 import br.com.xpto.user.application.UserService;
 import br.com.xpto.user.domain.User;
@@ -10,6 +11,9 @@ import jakarta.validation.constraints.Positive;
 import java.net.URI;
 import org.hibernate.validator.constraints.br.CNPJ;
 import org.hibernate.validator.constraints.br.CPF;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,6 +62,21 @@ public class UserController {
           String cnpj) {
     User user = userService.getUserByCnpj(cnpj);
     UserResponse response = userMapper.toResponse(user);
+
+    return ResponseEntity.ok(ApiResponse.ok(response));
+  }
+
+  @GetMapping(params = {"!cpf", "!cnpj"})
+  public ResponseEntity<ApiResponse<Page<UserResponse>>> listAll(
+      @ValidPageable(
+              maxSize = 100,
+              allowedSortFields = {"name", "id"})
+          @PageableDefault(
+              size = 20,
+              sort = {"name", "id"})
+          Pageable pageable) {
+    Page<User> pageOfUsers = userService.listAll(pageable);
+    Page<UserResponse> response = userMapper.toResponse(pageOfUsers);
 
     return ResponseEntity.ok(ApiResponse.ok(response));
   }

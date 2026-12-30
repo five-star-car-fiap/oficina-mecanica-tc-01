@@ -4,6 +4,7 @@ import br.com.xpto.user.application.CreateUserCommand;
 import br.com.xpto.user.domain.Address;
 import br.com.xpto.user.domain.Contact;
 import br.com.xpto.user.domain.User;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -15,10 +16,14 @@ public class UserMapper {
         user.name(),
         user.cpf(),
         user.cnpj(),
-            toContactResponse(user.contact()),
-            toAddressResponse(user.address()),
+        toContactResponse(user.contact()),
+        toAddressResponse(user.address()),
         user.createdAt(),
         user.updatedAt());
+  }
+
+  public Page<UserResponse> toResponse(Page<User> entities) {
+    return entities.map(user -> this.toResponse(user));
   }
 
   private ContactResponse toContactResponse(Contact contact) {
@@ -47,8 +52,8 @@ public class UserMapper {
         request.name(),
         request.cpf(),
         request.cnpj(),
-            toContactCommand(request.contact()),
-            toAddressCommand(request.address()));
+        toContactCommand(request.contact()),
+        toAddressCommand(request.address()));
   }
 
   private Contact toContactCommand(ContactRequest request) {
