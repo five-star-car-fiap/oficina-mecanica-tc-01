@@ -18,8 +18,28 @@ public record User(
   }
 
   public User update(String name, Contact contact, Address address) {
-    return new User(
-        id, name, cpf, cnpj, contact, address, createdAt, LocalDateTime.now().withNano(0));
+    return this.toBuilder()
+        .name(name)
+        .contact(contact)
+        .address(address)
+        .updatedAt(LocalDateTime.now().withNano(0))
+        .build();
+  }
+
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  public Builder toBuilder() {
+    return builder()
+        .id(this.id)
+        .name(this.name)
+        .cpf(this.cpf)
+        .cnpj(this.cnpj)
+        .contact(this.contact)
+        .address(this.address)
+        .createdAt(this.createdAt)
+        .updatedAt(this.updatedAt);
   }
 
   public static class Builder {
