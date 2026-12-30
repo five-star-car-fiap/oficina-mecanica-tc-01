@@ -331,4 +331,35 @@ class UserServiceTest {
     then(repository).shouldHaveNoMoreInteractions();
     then(persistenceMapper).shouldHaveNoInteractions();
   }
+
+  @Test
+  @DisplayName("Should delete the user found by ID")
+  void shouldDeleteExistingUser() {
+    // Given
+    final var existing = new UserJpaEntity.Builder().id(42L).build();
+    given(repository.findById(42L)).willReturn(Optional.of(existing));
+
+    // When
+    service.delete(42L);
+
+    // Then
+    then(repository).should().delete(existing);
+  }
+
+  @Test
+  @DisplayName("Should reject deletion when the user does not exist")
+  void shouldRejectDeleteForMissingUser() {
+    // Given
+    given(repository.findById(42L)).willReturn(Optional.empty());
+
+    // When
+    final var error = catchThrowable(() -> service.delete(42L));
+
+    // Then
+    assertThat(error)
+        .isInstanceOf(ResourceNotFoundException.class)
+        .hasMessage("User with ID 42 was not found.");
+    then(repository).should().findById(42L);
+    then(repository).shouldHaveNoMoreInteractions();
+  }
 }
