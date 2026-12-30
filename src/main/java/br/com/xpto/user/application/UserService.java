@@ -52,7 +52,7 @@ public class UserService {
   @Transactional
   public User create(CreateUserCommand command) {
     User user =
-        User.createNew(
+        User.create(
             command.name(), command.cpf(), command.cnpj(), command.contact(), command.address());
     UserJpaEntity saved = repository.save(persistenceMapper.toEntity(user));
     return persistenceMapper.toDomain(saved);
