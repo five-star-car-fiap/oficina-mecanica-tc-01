@@ -211,15 +211,14 @@ class UserServiceTest {
     final var createdAt = LocalDateTime.of(2025, 1, 1, 12, 0);
     final var existing =
         new UserJpaEntity.Builder().id(1L).cpf(command.cpf()).createdAt(createdAt).build();
-    final var original =
-        new User.Builder().id(1L).cpf(command.cpf()).createdAt(createdAt).build();
+    final var original = new User.Builder().id(1L).cpf(command.cpf()).createdAt(createdAt).build();
     given(repository.findById(1L)).willReturn(Optional.of(existing));
     given(persistenceMapper.toDomain(existing)).willReturn(original);
     final var entity = new UserJpaEntity.Builder().build();
     final var saved = new UserJpaEntity.Builder().id(1L).build();
     final var expected = new User.Builder().id(1L).build();
     given(persistenceMapper.toEntity(any(User.class))).willReturn(entity);
-    given(repository.save(entity)).willReturn(saved);
+    given(repository.saveAndFlush(entity)).willReturn(saved);
     given(persistenceMapper.toDomain(saved)).willReturn(expected);
 
     // When
@@ -231,12 +230,12 @@ class UserServiceTest {
     order.verify(repository).findById(1L);
     order.verify(persistenceMapper).toDomain(existing);
     order.verify(persistenceMapper).toEntity(captor.capture());
-    order.verify(repository).save(entity);
+    order.verify(repository).saveAndFlush(entity);
     order.verify(persistenceMapper).toDomain(saved);
     final var user = captor.getValue();
     assertThat(user.id()).isEqualTo(1L);
     assertThat(user.createdAt()).isEqualTo(createdAt);
-    assertThat(user.updatedAt()).isNotNull();
+    assertThat(user.updatedAt()).isEqualTo(original.updatedAt());
     assertThat(user.name()).isEqualTo(command.name());
     assertThat(user.cpf()).isEqualTo(command.cpf());
     assertThat(user.cnpj()).isNull();
@@ -247,17 +246,17 @@ class UserServiceTest {
 
   @ParameterizedTest
   @CsvSource({
-    "49628173022, , 52998224725, ",
-    ", 64257031000105, , 64257036000138",
     "49628173022, , , 64257036000138",
     ", 64257031000105, 52998224725, "
   })
-  @DisplayName("Should reject changes to document number or type before saving")
-  void shouldRejectDocumentChange(String cpf, String cnpj, String newCpf, String newCnpj) {
+  @DisplayName("Should reject changes to person type before saving")
+  void shouldRejectPersonTypeChange(String cpf, String cnpj, String newCpf, String newCnpj) {
     // Given
     final var existing = new UserJpaEntity.Builder().id(1L).cpf(cpf).cnpj(cnpj).build();
     final var command = new CreateUserCommand("Updated User", newCpf, newCnpj, null, null);
     given(repository.findById(1L)).willReturn(Optional.of(existing));
+    given(persistenceMapper.toDomain(existing))
+        .willReturn(User.builder().id(1L).cpf(cpf).cnpj(cnpj).build());
 
     // When
     final var error = catchThrowable(() -> service.update(1L, command));
@@ -265,10 +264,10 @@ class UserServiceTest {
     // Then
     assertThat(error)
         .isInstanceOf(ImmutableFieldException.class)
-        .hasMessage("CPF or CNPJ cannot be changed.");
+        .hasMessage("Person type cannot be changed.");
     then(repository).should().findById(1L);
     then(repository).shouldHaveNoMoreInteractions();
-    then(persistenceMapper).shouldHaveNoInteractions();
+    then(persistenceMapper).should().toDomain(existing);
   }
 
   @Test
