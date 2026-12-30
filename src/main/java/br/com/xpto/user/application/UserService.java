@@ -63,7 +63,7 @@ public class UserService {
     User updatedUser =
         user.update(
             command.name(), command.cpf(), command.cnpj(), command.contact(), command.address());
-    UserJpaEntity saved = repository.save(persistenceMapper.toEntity(updatedUser));
+    UserJpaEntity saved = repository.saveAndFlush(persistenceMapper.toEntity(updatedUser));
     return persistenceMapper.toDomain(saved);
   }
 

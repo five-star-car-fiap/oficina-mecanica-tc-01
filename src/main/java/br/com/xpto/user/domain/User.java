@@ -15,7 +15,7 @@ public record User(
 
   public static User create(
       String name, String cpf, String cnpj, Contact contact, Address address) {
-    return new User(null, name, cpf, cnpj, contact, address, LocalDateTime.now().withNano(0), null);
+    return new User(null, name, cpf, cnpj, contact, address, null, null);
   }
 
   public User update(String name, String cpf, String cnpj, Contact contact, Address address) {
@@ -26,7 +26,6 @@ public record User(
         .cnpj(cnpj)
         .contact(contact)
         .address(address)
-        .updatedAt(LocalDateTime.now().withNano(0))
         .build();
   }
 
