@@ -2,7 +2,9 @@ package br.com.xpto.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.xpto.shared.exception.InvalidReferenceException;
 import br.com.xpto.shared.handler.GlobalExceptionHandler;
+import br.com.xpto.shared.presentation.ApiResponse.FieldError;
 import java.sql.SQLIntegrityConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +19,26 @@ import org.springframework.http.HttpStatus;
 
 class GlobalExceptionHandlerTest {
   private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
+
+  @Test
+  @DisplayName("Should return 422 and the field that references a missing resource")
+  void shouldHandleInvalidReference() {
+    // Given
+    final var message = "Vehicle with ID 99 was not found.";
+    final var exception = new InvalidReferenceException("vehicleId", message);
+
+    // When
+    final var response = handler.handleInvalidReference(exception);
+
+    // Then
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    final var body = response.getBody();
+    assertThat(body).isNotNull();
+    assertThat(body.data()).isNull();
+    assertThat(body.error().message()).isEqualTo("Invalid reference.");
+    assertThat(body.error().fields()).containsExactly(new FieldError("vehicleId", message));
+    assertThat(body.error().timestamp()).isNotNull();
+  }
 
   @Test
   void shouldHandleSpringDuplicateKey() {
