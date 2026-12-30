@@ -10,14 +10,18 @@ import br.com.xpto.stock.domain.StockItemType;
 import br.com.xpto.stock.presentation.CreateStockItemRequest;
 import br.com.xpto.stock.presentation.StockItemMapper;
 import br.com.xpto.stock.presentation.StockItemResponse;
+import br.com.xpto.stock.presentation.StockPageResponse;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 @DisplayName("StockItemMapper - Unit Tests")
 class StockItemMapperTest {
@@ -168,5 +172,43 @@ class StockItemMapperTest {
     assertThat(response.unitPrice()).isEqualByComparingTo("48.90");
     assertThat(response.createdAt()).isEqualTo(createdAt);
     assertThat(response.updatedAt()).isEqualTo(updatedAt);
+  }
+
+  @Test
+  @DisplayName("Should map stock page content in order and preserve pagination metadata")
+  void shouldMapStockPageToResponse() {
+    var first =
+        new StockItem.Builder()
+            .id(11L)
+            .sku("TECFIL-PSL55-PART")
+            .name("Engine oil filter")
+            .stockItemType(StockItemType.PART)
+            .stockItemMeasureUnit(StockItemMeasureUnit.UNIT)
+            .build();
+    var second =
+        new StockItem.Builder()
+            .id(12L)
+            .sku("TECFIL-ARL6071-PART")
+            .name("Engine air filter")
+            .stockItemType(StockItemType.PART)
+            .stockItemMeasureUnit(StockItemMeasureUnit.UNIT)
+            .build();
+    var page = new PageImpl<>(List.of(first, second), PageRequest.of(2, 5), 12);
+
+    var response = mapper.toPageResponse(page);
+
+    assertThat(response)
+        .isEqualTo(new StockPageResponse(
+            List.of(mapper.toResponse(first), mapper.toResponse(second)), 2, 5, 12, 3));
+  }
+
+  @Test
+  @DisplayName("Should preserve pagination metadata for an empty stock page")
+  void shouldMapEmptyStockPageToResponse() {
+    var page = new PageImpl<StockItem>(List.of(), PageRequest.of(3, 5), 12);
+
+    var response = mapper.toPageResponse(page);
+
+    assertThat(response).isEqualTo(new StockPageResponse(List.of(), 3, 5, 12, 3));
   }
 }

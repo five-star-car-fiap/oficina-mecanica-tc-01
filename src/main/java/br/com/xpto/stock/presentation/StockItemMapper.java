@@ -5,6 +5,7 @@ import br.com.xpto.stock.domain.StockItem;
 import br.com.xpto.stock.domain.StockItemMeasureUnit;
 import br.com.xpto.stock.domain.StockItemType;
 import java.util.Locale;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -33,6 +34,16 @@ public class StockItemMapper {
         item.unitPrice(),
         item.createdAt(),
         item.updatedAt());
+  }
+
+  public StockPageResponse toPageResponse(Page<StockItem> page) {
+    var items = page.map(this::toResponse);
+    return new StockPageResponse(
+        items.getContent(),
+        items.getNumber(),
+        items.getSize(),
+        items.getTotalElements(),
+        items.getTotalPages());
   }
 
   private StockItemType parseType(String raw) {

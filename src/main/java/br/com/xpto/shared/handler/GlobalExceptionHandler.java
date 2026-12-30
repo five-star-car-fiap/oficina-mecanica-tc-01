@@ -17,7 +17,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -62,15 +62,12 @@ public class GlobalExceptionHandler {
     List<ApiResponse.FieldError> fields =
         ex.getParameterValidationResults().stream()
             .flatMap(result -> {
-              if (result instanceof ParameterErrors errors) {
-                return errors.getFieldErrors().stream()
-                    .map(error ->
-                        new ApiResponse.FieldError(error.getField(), error.getDefaultMessage()));
-              }
-              String field = result.getMethodParameter().getParameterName();
-
+              String parameter = result.getMethodParameter().getParameterName();
               return result.getResolvableErrors().stream()
-                  .map(error -> new ApiResponse.FieldError(field, error.getDefaultMessage()));
+                  .map(error -> {
+                    String field = error instanceof FieldError detail ? detail.getField() : parameter;
+                    return new ApiResponse.FieldError(field, error.getDefaultMessage());
+                  });
             })
             .toList();
 

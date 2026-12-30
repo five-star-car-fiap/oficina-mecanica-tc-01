@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.xpto.shared.presentation.ApiResponse;
 import br.com.xpto.stock.domain.StockItemMeasureUnit;
 import br.com.xpto.stock.domain.StockItemType;
+import br.com.xpto.stock.persistence.StockItemJpaRepository;
 import br.com.xpto.stock.presentation.CreateStockItemRequest;
 import br.com.xpto.stock.presentation.StockItemResponse;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -15,9 +16,11 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +40,7 @@ public class StockControllerIT {
 
   @Autowired private TestRestTemplate restTemplate;
   @Autowired private ObjectMapper objectMapper;
+  @Autowired private StockItemJpaRepository stockItemRepository;
 
   @Test
   @DisplayName("Should create a stock item -PART- and allow lookup at its Location")
@@ -240,6 +244,110 @@ public class StockControllerIT {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
   }
+
+  @Test
+  @DisplayName("Should return the first 20 stock items by default in ascending ID order")
+  void shouldReturnDefaultStockPage() throws JsonProcessingException {
+    final var totalElements = stockItemRepository.count();
+
+    final var page = getStockPage("/v1/stocks");
+
+    assertThat(page.page()).isEqualTo(0);
+    assertThat(page.size()).isEqualTo(20);
+    assertThat(page.totalElements()).isEqualTo(totalElements);
+    assertThat(page.totalPages()).isEqualTo(Math.toIntExact(Math.ceilDiv(totalElements, 20)));
+    assertThat(page.content()).hasSize(20);
+    assertThat(page.content())
+        .extracting(StockItemResponse::id)
+        .startsWith(SEEDED_STOCK_ID)
+        .doesNotHaveDuplicates()
+        .isSorted();
+    assertThat(page.content().getFirst().sku()).isEqualTo(SEEDED_STOCK_SKU);
+  }
+
+  @Test
+  @DisplayName("Should return consecutive stock pages in ascending ID order without duplicates")
+  void shouldReturnConsecutiveStockPages() throws JsonProcessingException {
+    final var totalElements = stockItemRepository.count();
+    final var totalPages = Math.toIntExact(Math.ceilDiv(totalElements, 2));
+
+    final var firstPage = getStockPage("/v1/stocks?page=0&size=2");
+    final var secondPage = getStockPage("/v1/stocks?page=1&size=2");
+
+    assertThat(firstPage.page()).isEqualTo(0);
+    assertThat(secondPage.page()).isEqualTo(1);
+    assertThat(List.of(firstPage, secondPage)).allSatisfy(page -> {
+      assertThat(page.size()).isEqualTo(2);
+      assertThat(page.totalElements()).isEqualTo(totalElements);
+      assertThat(page.totalPages()).isEqualTo(totalPages);
+    });
+    assertThat(firstPage.content()).extracting(StockItemResponse::id).containsExactly(1L, 2L);
+    assertThat(secondPage.content()).extracting(StockItemResponse::id).containsExactly(3L, 4L);
+  }
+
+  @Test
+  @DisplayName("Should return an empty list for the first page beyond the last stock page")
+  void shouldReturnEmptyStockPageBeyondLastPage() throws JsonProcessingException {
+    final var totalElements = stockItemRepository.count();
+    final var totalPages = Math.toIntExact(Math.ceilDiv(totalElements, 20));
+
+    final var page = getStockPage("/v1/stocks?page=%d&size=20".formatted(totalPages));
+
+    assertThat(page.page()).isEqualTo(totalPages);
+    assertThat(page.size()).isEqualTo(20);
+    assertThat(page.totalElements()).isEqualTo(totalElements);
+    assertThat(page.totalPages()).isEqualTo(totalPages);
+    assertThat(page.content()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("Should accept the maximum stock page size of 100")
+  void shouldAcceptMaximumStockPageSize() throws JsonProcessingException {
+    final var totalElements = stockItemRepository.count();
+
+    final var page = getStockPage("/v1/stocks?size=100");
+
+    assertThat(page.page()).isEqualTo(0);
+    assertThat(page.size()).isEqualTo(100);
+    assertThat(page.totalElements()).isEqualTo(totalElements);
+    assertThat(page.totalPages()).isEqualTo(Math.toIntExact(Math.ceilDiv(totalElements, 100)));
+    assertThat(page.content()).hasSize((int) Math.min(totalElements, 100));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"page,-1", "size,0", "size,-1", "size,101", "page,abc", "size,abc"})
+  @DisplayName("Should return 400 for invalid stock pagination parameters")
+  void shouldReturnBadRequestForInvalidStockPagination(String field, String value)
+      throws JsonProcessingException {
+    final var response =
+        restTemplate.getForEntity("/v1/stocks?%s={value}".formatted(field), String.class, value);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(response.getBody()).isNotNull();
+    final var body =
+        objectMapper.readValue(response.getBody(), new TypeReference<ApiResponse<Void>>() {});
+    assertThat(body.data()).isNull();
+    assertThat(body.error()).isNotNull();
+    assertThat(body.error().fields())
+        .extracting(ApiResponse.FieldError::field)
+        .containsExactly(field);
+  }
+
+  private StockPage getStockPage(String path) throws JsonProcessingException {
+    final var response = restTemplate.getForEntity(path, String.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getBody()).isNotNull();
+    final var body =
+        objectMapper.readValue(response.getBody(), new TypeReference<ApiResponse<StockPage>>() {});
+    assertThat(body.error()).isNull();
+    assertThat(body.data()).isNotNull();
+    return body.data();
+  }
+
+  private record StockPage(
+      List<StockItemResponse> content, Integer page, Integer size, Long totalElements,
+      Integer totalPages) {}
 
   private void assertSeededStockItem(ResponseEntity<String> response) throws JsonProcessingException {
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

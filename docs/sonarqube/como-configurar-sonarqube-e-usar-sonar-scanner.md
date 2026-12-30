@@ -53,16 +53,26 @@ Se o comando não for encontrado, teste o caminho diretamente.
 
 **Iniciar o SonarQube**
 
-O primeiro comando inicia o PostgreSQL e o SonarQube. O segundo mostra o estado dos serviços.
+Para iniciar o SonarQube, o PostgreSQL, a aplicação e o MySQL, use o profile `sonar`.
+
+```sh
+docker compose --profile sonar up -d
+```
+
+Para iniciar apenas o SonarQube e o PostgreSQL, use o comando abaixo.
 
 ```sh
 docker compose up -d sonarqube
+```
+
+Confira o estado dos serviços.
+
+```sh
 docker compose --profile sonar ps
 ```
 
-*(Para iniciar também a aplicação e o MySQL, use `docker compose --profile sonar up -d`.)*
-
 Aguarde o status `UP` em [api/system/status](http://localhost:9000/api/system/status).
+Em seguida, abra o SonarQube em [http://localhost:9000](http://localhost:9000).
 
 **Criar o projeto e gerar um token**
 
@@ -122,6 +132,15 @@ Confira o Quality Gate no [painel do projeto](http://localhost:9000/dashboard?id
 ou acrescente `-Dsonar.qualitygate.wait=true` ao comando do scanner.
 
 **Parar os serviços**
+
+Para parar e remover os containers de todos os serviços do projeto, incluindo
+a aplicação e o MySQL, use o comando abaixo. Os volumes nomeados são preservados.
+
+```sh
+docker compose --profile sonar down
+```
+
+Para parar apenas o SonarQube e o PostgreSQL sem remover os containers, execute o comando abaixo.
 
 ```sh
 docker compose stop sonarqube postgres

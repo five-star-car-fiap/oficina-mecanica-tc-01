@@ -6,6 +6,11 @@ import br.com.xpto.stock.persistence.StockItemJpaEntity;
 import br.com.xpto.stock.persistence.StockItemJpaRepository;
 import br.com.xpto.stock.persistence.StockItemPersistenceMapper;
 import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +24,18 @@ public class StockItemService {
       StockItemJpaRepository repository, StockItemPersistenceMapper persistenceMapper) {
     this.repository = repository;
     this.persistenceMapper = persistenceMapper;
+  }
+
+  @Transactional(readOnly = true)
+  public Page<StockItem> listStockItems(int page, int size) {
+    var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+    if (pageable.getOffset() > Integer.MAX_VALUE) {
+      long totalElements = repository.count();
+      if (pageable.getOffset() >= totalElements) {
+        return new PageImpl<>(List.of(), pageable, totalElements);
+      }
+    }
+    return repository.findAll(pageable).map(persistenceMapper::toDomain);
   }
 
   @Transactional(readOnly = true)
