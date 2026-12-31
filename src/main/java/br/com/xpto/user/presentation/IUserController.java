@@ -1,32 +1,117 @@
 package br.com.xpto.user.presentation;
 
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
+
 import br.com.xpto.shared.presentation.ApiResponse;
 import br.com.xpto.shared.validation.ValidPageable;
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import org.hibernate.validator.constraints.br.CNPJ;
 import org.hibernate.validator.constraints.br.CPF;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 
+@Tag(name = "Users")
 public interface IUserController {
 
+  record UserResult(UserResponse data) {}
+
+  record UserPageResult(Page<UserResponse> data) {}
+
+  record UserErrorResponse(ApiResponse.ApiError error) {}
+
+  @Operation(summary = "Find a user by ID")
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "200",
+        description = "User found",
+        content =
+            @Content(
+                mediaType = APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = UserResult.class))),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "400",
+        description = "The ID must be a positive integer",
+        content =
+            @Content(
+                mediaType = APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = UserErrorResponse.class))),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "404",
+        description = "No user matches the ID",
+        content =
+            @Content(
+                mediaType = APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = UserErrorResponse.class)))
+  })
   ResponseEntity<ApiResponse<UserResponse>> getUserById(
       @Positive(message = "User ID must be positive.") Long id);
 
+  @Hidden
   ResponseEntity<ApiResponse<UserResponse>> getUserByCpf(
       @NotBlank(message = "CPF is required.") @CPF(message = "Invalid CPF.") String cpf);
 
+  @Hidden
   ResponseEntity<ApiResponse<UserResponse>> getUserByCnpj(
       @NotBlank(message = "CNPJ is required.") @CNPJ(message = "Invalid CNPJ.") String cnpj);
 
+  @Operation(
+      summary = "List users or find a user by CPF or CNPJ",
+      description =
+          "Supply either cpf or cnpj to retrieve one user. Omit both to retrieve a page of users. "
+              + "For lists, request up to 100 users per page and sort by name or id.",
+      parameters = {
+        @Parameter(
+            name = "cpf",
+            in = ParameterIn.QUERY,
+            description = "Individual CPF",
+            schema = @Schema(type = "string")),
+        @Parameter(
+            name = "cnpj",
+            in = ParameterIn.QUERY,
+            description = "Company CNPJ",
+            schema = @Schema(type = "string"))
+      })
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "200",
+        description = "A page of users (possibly empty), or one user matching the document",
+        content =
+            @Content(
+                mediaType = APPLICATION_JSON_VALUE,
+                schema = @Schema(oneOf = {UserPageResult.class, UserResult.class}))),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "400",
+        description = "Invalid CPF, CNPJ, page size or sort field, or both documents supplied",
+        content =
+            @Content(
+                mediaType = APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = UserErrorResponse.class))),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "404",
+        description = "No user matches the supplied CPF or CNPJ",
+        content =
+            @Content(
+                mediaType = APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = UserErrorResponse.class)))
+  })
   ResponseEntity<ApiResponse<Page<UserResponse>>> listAll(
-      @ValidPageable(
-          maxSize = 100,
-          allowedSortFields = {"name", "id"})
-      Pageable pageable);
+      @ParameterObject
+          @ValidPageable(
+              maxSize = 100,
+              allowedSortFields = {"name", "id"})
+          Pageable pageable);
 
   ResponseEntity<ApiResponse<UserResponse>> create(@Valid CreateUserRequest request);
 
