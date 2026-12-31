@@ -1,5 +1,6 @@
 package br.com.xpto.user.presentation;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.hibernate.validator.constraints.br.CNPJ;
@@ -17,6 +18,7 @@ public record CreateUserRequest(
     @NotNull(message = "Contact is required.") @Valid ContactRequest contact,
     @NotNull(message = "Address is required.") @Valid AddressRequest address) {
 
+  @Schema(hidden = true)
   @AssertTrue(message = "Either CPF or CNPJ must be provided, but not both.")
   public boolean isDocumentValid() {
     return Boolean.logicalXor(cpf != null, cnpj != null);
