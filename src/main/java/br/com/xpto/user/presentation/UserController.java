@@ -1,16 +1,10 @@
 package br.com.xpto.user.presentation;
 
 import br.com.xpto.shared.presentation.ApiResponse;
-import br.com.xpto.shared.validation.ValidPageable;
 import br.com.xpto.user.application.CreateUserCommand;
 import br.com.xpto.user.application.UserService;
 import br.com.xpto.user.domain.User;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Positive;
 import java.net.URI;
-import org.hibernate.validator.constraints.br.CNPJ;
-import org.hibernate.validator.constraints.br.CPF;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -27,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/v1/users")
-public class UserController {
+public class UserController implements IUserController {
 
   private final UserService userService;
   private final UserMapper userMapper;
@@ -37,43 +31,38 @@ public class UserController {
     this.userMapper = userMapper;
   }
 
+  @Override
   @GetMapping("/{id}")
-  public ResponseEntity<ApiResponse<UserResponse>> getUserById(
-      @PathVariable("id") @Positive(message = "User ID must be positive.") Long id) {
+  public ResponseEntity<ApiResponse<UserResponse>> getUserById(@PathVariable("id") Long id) {
     User user = userService.getUserById(id);
     UserResponse response = userMapper.toResponse(user);
 
     return ResponseEntity.ok(ApiResponse.ok(response));
   }
 
+  @Override
   @GetMapping(params = {"cpf", "!cnpj"})
-  public ResponseEntity<ApiResponse<UserResponse>> getUserByCpf(
-      @RequestParam("cpf") @NotBlank(message = "CPF is required.") @CPF(message = "Invalid CPF.")
-          String cpf) {
+  public ResponseEntity<ApiResponse<UserResponse>> getUserByCpf(@RequestParam("cpf") String cpf) {
     User user = userService.getUserByCpf(cpf);
     UserResponse response = userMapper.toResponse(user);
 
     return ResponseEntity.ok(ApiResponse.ok(response));
   }
 
+  @Override
   @GetMapping(params = {"cnpj", "!cpf"})
   public ResponseEntity<ApiResponse<UserResponse>> getUserByCnpj(
-      @RequestParam("cnpj")
-          @NotBlank(message = "CNPJ is required.")
-          @CNPJ(message = "Invalid CNPJ.")
-          String cnpj) {
+      @RequestParam("cnpj") String cnpj) {
     User user = userService.getUserByCnpj(cnpj);
     UserResponse response = userMapper.toResponse(user);
 
     return ResponseEntity.ok(ApiResponse.ok(response));
   }
 
+  @Override
   @GetMapping(params = {"!cpf", "!cnpj"})
   public ResponseEntity<ApiResponse<Page<UserResponse>>> listAll(
-      @ValidPageable(
-              maxSize = 100,
-              allowedSortFields = {"name", "id"})
-          @PageableDefault(
+      @PageableDefault(
               size = 20,
               sort = {"name", "id"})
           Pageable pageable) {
@@ -83,9 +72,9 @@ public class UserController {
     return ResponseEntity.ok(ApiResponse.ok(response));
   }
 
+  @Override
   @PostMapping
-  public ResponseEntity<ApiResponse<UserResponse>> create(
-      @RequestBody @Valid CreateUserRequest request) {
+  public ResponseEntity<ApiResponse<UserResponse>> create(@RequestBody CreateUserRequest request) {
     CreateUserCommand command = userMapper.toCommand(request);
     User user = userService.create(command);
     UserResponse response = userMapper.toResponse(user);
@@ -94,10 +83,10 @@ public class UserController {
         .body(ApiResponse.ok(response));
   }
 
+  @Override
   @PutMapping("/{id}")
   public ResponseEntity<ApiResponse<UserResponse>> update(
-      @PathVariable @Positive(message = "User ID must be positive.") Long id,
-      @RequestBody @Valid CreateUserRequest request) {
+      @PathVariable Long id, @RequestBody CreateUserRequest request) {
     CreateUserCommand command = userMapper.toCommand(request);
     User user = userService.update(id, command);
     UserResponse response = userMapper.toResponse(user);
@@ -105,9 +94,9 @@ public class UserController {
     return ResponseEntity.ok(ApiResponse.ok(response));
   }
 
+  @Override
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> delete(
-      @PathVariable @Positive(message = "User ID must be positive.") Long id) {
+  public ResponseEntity<Void> delete(@PathVariable Long id) {
     userService.delete(id);
     return ResponseEntity.noContent().build();
   }
