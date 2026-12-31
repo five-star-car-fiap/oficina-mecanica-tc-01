@@ -10,7 +10,9 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -115,6 +117,16 @@ public interface IUserController {
           Pageable pageable);
 
   @Operation(summary = "Create a user", description = "Provide exactly one document, CPF or CNPJ.")
+  @RequestBody(
+      required = true,
+      content =
+          @Content(
+              mediaType = APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = CreateUserRequest.class),
+              examples = {
+                @ExampleObject(name = "Individual (CPF)", value = INDIVIDUAL_EXAMPLE),
+                @ExampleObject(name = "Company (CNPJ)", value = COMPANY_EXAMPLE)
+              }))
   @ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
         responseCode = "201",
@@ -155,6 +167,16 @@ public interface IUserController {
   @Operation(
       summary = "Update a user",
       description = "The document number may change, but the person type must remain the same.")
+  @RequestBody(
+      required = true,
+      content =
+          @Content(
+              mediaType = APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = CreateUserRequest.class),
+              examples = {
+                @ExampleObject(name = "Individual (CPF)", value = INDIVIDUAL_UPDATE_EXAMPLE),
+                @ExampleObject(name = "Company (CNPJ)", value = COMPANY_UPDATE_EXAMPLE)
+              }))
   @ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
         responseCode = "200",
@@ -231,4 +253,88 @@ public interface IUserController {
                 schema = @Schema(implementation = UserErrorResponse.class)))
   })
   ResponseEntity<Void> delete(@Positive(message = "User ID must be positive.") Long id);
+
+  String INDIVIDUAL_EXAMPLE =
+      """
+      {
+        "name": "Peter Parker",
+        "cpf": "37482915664",
+        "contact": {
+          "phone": "11987654321",
+          "email": "peter.parker@example.com"
+        },
+        "address": {
+          "street": "Rua do Homem-Aranha",
+          "number": "616",
+          "complement": "Apto 42",
+          "zipCode": "01310200",
+          "neighborhood": "Bela Vista",
+          "city": "São Paulo",
+          "state": "SP"
+        }
+      }
+      """;
+
+  String COMPANY_EXAMPLE =
+      """
+      {
+        "name": "S.H.I.E.L.D. Brasil",
+        "cnpj": "48372916000107",
+        "contact": {
+          "phone": "4132456789",
+          "email": "contato.shield.brasil@example.com"
+        },
+        "address": {
+          "street": "Avenida dos Vingadores",
+          "number": "3000",
+          "complement": "Base da S.H.I.E.L.D., setor 7",
+          "zipCode": "80230010",
+          "neighborhood": "Rebouças",
+          "city": "Curitiba",
+          "state": "PR"
+        }
+      }
+      """;
+
+  String INDIVIDUAL_UPDATE_EXAMPLE =
+      """
+      {
+        "name": "Peter Benjamin Parker",
+        "cpf": "37482915664",
+        "contact": {
+          "phone": "11987651616",
+          "email": "peter.parker.fotografia@example.com"
+        },
+        "address": {
+          "street": "Rua do Clarim Diário",
+          "number": "616",
+          "complement": "Redação, sala 12",
+          "zipCode": "01001000",
+          "neighborhood": "Sé",
+          "city": "São Paulo",
+          "state": "SP"
+        }
+      }
+      """;
+
+  String COMPANY_UPDATE_EXAMPLE =
+      """
+      {
+        "name": "S.H.I.E.L.D. Brasil",
+        "cnpj": "48372916000107",
+        "contact": {
+          "phone": "6132450707",
+          "email": "operacoes.shield@example.com"
+        },
+        "address": {
+          "street": "Avenida Nick Fury",
+          "number": "707",
+          "complement": "Centro de Operações, nível 7",
+          "zipCode": "70040900",
+          "neighborhood": "Asa Norte",
+          "city": "Brasília",
+          "state": "DF"
+        }
+      }
+      """;
 }
