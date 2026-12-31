@@ -1,5 +1,6 @@
 package br.com.xpto.user.domain;
 
+import br.com.xpto.shared.exception.ImmutableFieldException;
 import java.time.LocalDateTime;
 
 public record User(
@@ -12,9 +13,43 @@ public record User(
     LocalDateTime createdAt,
     LocalDateTime updatedAt) {
 
-  public static User createNew(
+  public static User create(
       String name, String cpf, String cnpj, Contact contact, Address address) {
-    return new User(null, name, cpf, cnpj, contact, address, LocalDateTime.now().withNano(0), null);
+    return new User(null, name, cpf, cnpj, contact, address, null, null);
+  }
+
+  public User update(String name, String cpf, String cnpj, Contact contact, Address address) {
+    validatePersonType(cpf, cnpj);
+    return this.toBuilder()
+        .name(name)
+        .cpf(cpf)
+        .cnpj(cnpj)
+        .contact(contact)
+        .address(address)
+        .build();
+  }
+
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  public Builder toBuilder() {
+    validatePersonType(cpf, cnpj);
+    return builder()
+        .id(this.id)
+        .name(this.name)
+        .cpf(this.cpf)
+        .cnpj(this.cnpj)
+        .contact(this.contact)
+        .address(this.address)
+        .createdAt(this.createdAt)
+        .updatedAt(this.updatedAt);
+  }
+
+  private void validatePersonType(String cpf, String cnpj) {
+    if ((this.cpf == null && cpf != null) || (this.cnpj == null && cnpj != null)) {
+      throw new ImmutableFieldException("Person type cannot be changed.");
+    }
   }
 
   public static class Builder {

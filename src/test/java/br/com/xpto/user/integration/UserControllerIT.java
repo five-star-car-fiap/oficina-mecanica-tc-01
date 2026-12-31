@@ -14,6 +14,8 @@ import br.com.xpto.user.presentation.UserResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -231,10 +233,7 @@ public class UserControllerIT {
   }
 
   @ParameterizedTest(name = "{0} with and without punctuation")
-  @CsvSource({
-    "cpf, 49628173022, 496.281.730-22, 1",
-    "cnpj, 64257031000105, 64.257.031/0001-05, 2"
-  })
+  @CsvSource({"cpf, 49628173022, 496.281.730-22, 1", "cnpj, 64257031000105, 64.257.031/0001-05, 2"})
   @DisplayName("Should return 200 and the same user ID with and without document punctuation")
   void shouldReturnSameUserWhenSearchingWithAndWithoutDocumentPunctuation(
       String parameter, String unformattedDocument, String formattedDocument, long expectedId) {
@@ -369,8 +368,7 @@ public class UserControllerIT {
 
     // When
     final var response =
-        restTemplate.exchange(
-            uri, HttpMethod.POST, new HttpEntity<>(individual), SUCCESS_RESPONSE);
+        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(individual), SUCCESS_RESPONSE);
     final var lookup =
         restTemplate.exchange(
             "/v1/users?cpf={cpf}",
@@ -391,7 +389,8 @@ public class UserControllerIT {
     assertThat(created.contact().phone()).isEqualTo(individual.contact().phone());
     assertThat(created.contact().email()).isEqualTo(individual.contact().email());
     final var found = assertSuccess(lookup, HttpStatus.OK);
-    assertThat(found).isEqualTo(created);
+    assertThat(created.updatedAt()).isNull();
+    assertPersistedUser(found, created);
   }
 
   @Test
@@ -430,7 +429,8 @@ public class UserControllerIT {
     assertThat(created.contact().phone()).isEqualTo(company.contact().phone());
     assertThat(created.contact().email()).isEqualTo(company.contact().email());
     final var found = assertSuccess(lookup, HttpStatus.OK);
-    assertThat(found).isEqualTo(created);
+    assertThat(created.updatedAt()).isNull();
+    assertPersistedUser(found, created);
   }
 
   @ParameterizedTest(name = "Duplicate {0} returns HTTP 409")
@@ -457,11 +457,11 @@ public class UserControllerIT {
     assertError(response, HttpStatus.CONFLICT, "A unique value is already in use.");
   }
 
-  @Test
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource({"POST, /v1/users", "PUT, /v1/users/1"})
   @DisplayName("Should return 400 with all validation errors including repeated fields")
-  void shouldReturnAllValidationsIncludingRepeatedFields() {
+  void shouldReturnAllValidationsIncludingRepeatedFields(String method, String uri) {
     // Given
-    final var uri = "/v1/users";
     ObjectNode body = objectMapper.valueToTree(individualRequest());
     body.remove("cpf");
     body.withObject("/contact").put("phone", "").put("email", "invalid");
@@ -469,7 +469,8 @@ public class UserControllerIT {
 
     // When
     final var response =
-        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+        restTemplate.exchange(
+            uri, HttpMethod.valueOf(method), new HttpEntity<>(body), ERROR_RESPONSE);
 
     // Then
     final var error = assertError(response, HttpStatus.BAD_REQUEST, "Invalid data.");
@@ -482,17 +483,18 @@ public class UserControllerIT {
             new FieldError("address.zipCode", "Invalid zip code."));
   }
 
-  @Test
-  @DisplayName("Should return 400 when creating a user with both CPF and CNPJ")
-  void shouldRejectRegistrationWithBothDocuments() {
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource({"POST, /v1/users", "PUT, /v1/users/1"})
+  @DisplayName("Should return 400 with both CPF and CNPJ")
+  void shouldRejectWithBothDocuments(String method, String uri) {
     // Given
-    final var uri = "/v1/users";
     ObjectNode body = objectMapper.valueToTree(individualRequest());
     body.put("cnpj", "64257036000138");
 
     // When
     final var response =
-        restTemplate.exchange(uri, HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+        restTemplate.exchange(
+            uri, HttpMethod.valueOf(method), new HttpEntity<>(body), ERROR_RESPONSE);
 
     // Then
     assertBadRequest(
@@ -597,7 +599,7 @@ public class UserControllerIT {
   }
 
   @ParameterizedTest
-  @CsvSource({"/v1/users, 10", "/v1/users?size=3, 3", "/v1/users?size=50, 50"})
+  @CsvSource({"/v1/users, 20", "/v1/users?size=3, 3", "/v1/users?size=100, 100"})
   @DisplayName("Should use the default or requested page size")
   void shouldListUsersWithPageSize(String uri, int expectedSize) {
     final var response = restTemplate.getForEntity(uri, JsonNode.class);
@@ -610,7 +612,7 @@ public class UserControllerIT {
 
   @ParameterizedTest
   @CsvSource(delimiter = '|', value = {
-    "size=51 | size | Page size must not exceed 50 items.",
+    "size=101 | size | Page size must not exceed 100 items.",
     "sort=cpf | sort | Invalid sort field 'cpf'. Allowed fields are: name, id.",
     "sort=name,asc&sort=createdAt,desc | sort | Invalid sort field 'createdAt'. Allowed fields are: name, id."
   })
@@ -630,7 +632,7 @@ public class UserControllerIT {
   @DisplayName("Should report oversized pages and all invalid sort fields together")
   void shouldReportAllPaginationErrors() {
     // Given
-    final var uri = "/v1/users?size=100&sort=cpf,asc&sort=email,desc";
+    final var uri = "/v1/users?size=101&sort=cpf,asc&sort=email,desc";
 
     // When
     final var response = restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, ERROR_RESPONSE);
@@ -639,7 +641,7 @@ public class UserControllerIT {
     final var error = assertError(response, HttpStatus.BAD_REQUEST, "Invalid data.");
     assertThat(error.fields())
         .containsExactlyInAnyOrder(
-            new FieldError("size", "Page size must not exceed 50 items."),
+            new FieldError("size", "Page size must not exceed 100 items."),
             new FieldError("sort", "Invalid sort field 'cpf'. Allowed fields are: name, id."),
             new FieldError("sort", "Invalid sort field 'email'. Allowed fields are: name, id."));
   }
@@ -661,6 +663,141 @@ public class UserControllerIT {
       assertThat(users.get(0).required(field).asText())
           .isGreaterThanOrEqualTo(users.get(1).required(field).asText());
     }
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "83746210950, , 11990001111, 11990001112",
+    ", 83746210000150, 11990001113, 11990001114"
+  })
+  @DisplayName("Should persist changes to name, contact and address and return 200")
+  void shouldUpdateUser(String cpf, String cnpj, String phone, String newPhone) {
+    // Given
+    final var original =
+        new CreateUserRequest(
+            "Original User", cpf, cnpj, new ContactRequest(phone, phone + "@example.com"), address);
+    final var created =
+        assertSuccess(
+            restTemplate.exchange(
+                "/v1/users", HttpMethod.POST, new HttpEntity<>(original), SUCCESS_RESPONSE),
+            HttpStatus.CREATED);
+    final var uri = "/v1/users/" + created.id();
+    final var newContact = new ContactRequest(newPhone, newPhone + "@example.com");
+    final var newAddress =
+        new AddressRequest("Rua Nova", "42", null, "01001000", "Centro", "São Paulo", State.SP);
+    final var request = new CreateUserRequest("Updated User", cpf, cnpj, newContact, newAddress);
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.PUT, new HttpEntity<>(request), SUCCESS_RESPONSE);
+
+    // Then
+    final var updated = assertSuccess(response, HttpStatus.OK);
+    assertThat(updated.id()).isEqualTo(created.id());
+    assertThat(updated.createdAt()).isEqualTo(databaseTimestamp(created.createdAt()));
+    assertThat(updated.updatedAt()).isNotNull().isAfterOrEqualTo(updated.createdAt());
+    assertThat(updated.cpf()).isEqualTo(cpf);
+    assertThat(updated.cnpj()).isEqualTo(cnpj);
+    assertThat(updated.name()).isEqualTo(request.name());
+    assertThat(updated.contact()).usingRecursiveComparison().isEqualTo(newContact);
+    assertThat(updated.address()).usingRecursiveComparison().isEqualTo(newAddress);
+    assertPersistedUser(fetchUser(uri), updated);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"cpf=49628173022, , 64257036000138", "cnpj=64257031000105, 52998224725, "})
+  @DisplayName("Should return 422 and leave the user unchanged when the person type changes")
+  void shouldRejectPersonTypeChange(String query, String cpf, String cnpj) {
+    // Given
+    final var existing = fetchUser("/v1/users?" + query);
+    final var uri = "/v1/users/" + existing.id();
+    final var request = new CreateUserRequest("Updated User", cpf, cnpj, contact, address);
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.PUT, new HttpEntity<>(request), ERROR_RESPONSE);
+
+    // Then
+    assertError(response, HttpStatus.UNPROCESSABLE_ENTITY, "Person type cannot be changed.");
+    assertThat(fetchUser(uri)).isEqualTo(existing);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"11900000021, updated@example.com", "11990001115, steve.rogers@example.com"})
+  @DisplayName("Should return 409 when another user owns the phone or email")
+  void shouldRejectDuplicateContactOnUpdate(String phone, String email) {
+    // Given
+    final var existing = fetchUser("/v1/users?cpf=49628173103");
+    final var uri = "/v1/users/" + existing.id();
+    final var request =
+        new CreateUserRequest(
+            "Updated User", existing.cpf(), null, new ContactRequest(phone, email), address);
+
+    // When
+    final var response =
+        restTemplate.exchange(uri, HttpMethod.PUT, new HttpEntity<>(request), ERROR_RESPONSE);
+
+    // Then
+    assertError(response, HttpStatus.CONFLICT, "A unique value is already in use.");
+    assertThat(fetchUser(uri)).isEqualTo(existing);
+  }
+
+  @Test
+  @DisplayName("Should return 404 when updating a missing user")
+  void shouldRejectUpdateForMissingUser() {
+    // Given
+    final var uri = "/v1/users/999999";
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            uri, HttpMethod.PUT, new HttpEntity<>(individualRequest()), ERROR_RESPONSE);
+
+    // Then
+    assertError(response, HttpStatus.NOT_FOUND, "User with ID 999999 was not found.");
+  }
+
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource({"POST, /v1/users", "PUT, /v1/users/1"})
+  @DisplayName("Should return 400 without a document")
+  void shouldRejectWithoutDocument(String method, String uri) {
+    // Given
+    final var request = new CreateUserRequest("Updated User", null, null, contact, address);
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            uri, HttpMethod.valueOf(method), new HttpEntity<>(request), ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(
+        response,
+        "Invalid data.",
+        "documentValid",
+        "Either CPF or CNPJ must be provided, but not both.");
+  }
+
+  private static LocalDateTime databaseTimestamp(LocalDateTime timestamp) {
+    if (timestamp == null) {
+      return null;
+    }
+    // TIMESTAMP rounds the nanoseconds returned by the JPA callbacks to microseconds.
+    return timestamp.plusNanos(500).truncatedTo(ChronoUnit.MICROS);
+  }
+
+  private static void assertPersistedUser(UserResponse found, UserResponse saved) {
+    assertThat(found)
+        .usingRecursiveComparison()
+        .ignoringFields("createdAt", "updatedAt")
+        .isEqualTo(saved);
+    assertThat(found.createdAt()).isEqualTo(databaseTimestamp(saved.createdAt()));
+    assertThat(found.updatedAt()).isEqualTo(databaseTimestamp(saved.updatedAt()));
+  }
+
+  private UserResponse fetchUser(String uri) {
+    return assertSuccess(
+        restTemplate.exchange(uri, HttpMethod.GET, HttpEntity.EMPTY, SUCCESS_RESPONSE),
+        HttpStatus.OK);
   }
 
   private HttpEntity<String> jsonRequest(String json) {
