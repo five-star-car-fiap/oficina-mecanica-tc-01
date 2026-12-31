@@ -4,6 +4,7 @@ import br.com.xpto.shared.exception.DuplicatedResourceException;
 import br.com.xpto.shared.presentation.ApiResponse;
 import br.com.xpto.stock.application.CreateStockItemCommand;
 import br.com.xpto.stock.application.StockItemService;
+import br.com.xpto.stock.application.UpdateStockItemCommand;
 import br.com.xpto.stock.domain.StockItem;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -123,6 +125,32 @@ public class StockController {
     StockItemResponse response = stockItemMapper.toResponse(item);
 
     return ResponseEntity.ok(ApiResponse.ok(response));
+  }
+
+  @Operation(
+      summary = "Update stock item",
+      description = "Updates the name and unit price of a PART or SUPPLY item.")
+  @ApiResponses({
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "200",
+        description = "Stock item updated",
+        useReturnTypeSchema = true),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "400",
+        description = "Invalid stock item ID or request payload",
+        content = @Content(schema = @Schema(implementation = ApiResponse.class))),
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+        responseCode = "404",
+        description = "Stock item not found",
+        content = @Content(schema = @Schema(implementation = ApiResponse.class)))
+  })
+  @PutMapping("/{id}")
+  public ResponseEntity<ApiResponse<StockItemResponse>> update(
+      @PathVariable("id") @Positive(message = "Stock item ID must be positive.") Long id,
+      @Valid @RequestBody UpdateStockItemRequest request) {
+    UpdateStockItemCommand command = stockItemMapper.toCommand(id, request);
+    StockItem updated = stockItemService.update(command);
+    return ResponseEntity.ok(ApiResponse.ok(stockItemMapper.toResponse(updated)));
   }
 
   @Operation(
