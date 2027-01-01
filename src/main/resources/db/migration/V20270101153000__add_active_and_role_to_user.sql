@@ -1,0 +1,4 @@
+-- Migration: V20270101153000__add_active_and_role_to_user.sql
+-- Created at: 2027-01-01T15:30:00-03:00
+ALTER TABLE `user` ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE `user` ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER';
