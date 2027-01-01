@@ -7,6 +7,7 @@ import br.com.xpto.shared.presentation.ApiResponse.ApiError;
 import br.com.xpto.shared.presentation.ApiResponse.FieldError;
 import br.com.xpto.user.domain.Role;
 import br.com.xpto.user.domain.State;
+import br.com.xpto.user.persistence.LoginUserDetailsJpaEmbeddable;
 import br.com.xpto.user.persistence.UserJpaRepository;
 import br.com.xpto.user.presentation.AddressRequest;
 import br.com.xpto.user.presentation.ContactRequest;
@@ -37,6 +38,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -50,6 +52,8 @@ public class UserControllerIT {
   @Autowired private UserJpaRepository repository;
 
   @Autowired private JdbcTemplate jdbcTemplate;
+
+  @Autowired private PasswordEncoder passwordEncoder;
 
   private static final ParameterizedTypeReference<ApiResponse<UserResponse>> SUCCESS_RESPONSE =
       new ParameterizedTypeReference<>() {};
@@ -743,7 +747,7 @@ public class UserControllerIT {
     assertPersistedUser(fetchUser(uri), updated);
     final var persistedLogin =
         repository.findById(created.id()).orElseThrow().getLoginUserDetails();
-    assertThat(persistedLogin).usingRecursiveComparison().isEqualTo(original.login());
+    assertPersistedLogin(persistedLogin, original.login());
   }
 
   @ParameterizedTest
@@ -837,7 +841,7 @@ public class UserControllerIT {
   @ParameterizedTest(name = "{0} characters")
   @CsvSource({
     "7, Password must have at least 8 characters.",
-    "256, Password must not exceed 255 characters."
+    "73, Password must not exceed 72 characters."
   })
   @DisplayName("Should return 400 when the password length is out of bounds")
   void shouldRejectPasswordLengthOutOfBounds(int length, String message) {
@@ -855,10 +859,30 @@ public class UserControllerIT {
   }
 
   @Test
+  @DisplayName("Should return 400 when an accented password exceeds 72 bytes")
+  void shouldRejectPasswordAboveByteLimit() {
+    // Given
+    ObjectNode body = objectMapper.valueToTree(individualRequest());
+    body.withObject("/login").put("password", "Ab@1" + "ç".repeat(68));
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            "/v1/users", HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(
+        response,
+        "Invalid data.",
+        "login.passwordWithinByteLimit",
+        "Password is too long. Use fewer accented or special characters.");
+  }
+
+  @Test
   @DisplayName("Should ignore role and active sent on creation and accept the longest password")
   void shouldIgnoreRoleAndActiveOnCreation() {
     // Given
-    final var password = "Ab@1" + "a".repeat(251);
+    final var password = "Ab@1" + "a".repeat(68);
     final var request =
         new CreateUserRequest(
             "Peter Parker",
@@ -880,7 +904,7 @@ public class UserControllerIT {
     final var persisted = repository.findById(created.id()).orElseThrow();
     assertThat(persisted.getRole()).isEqualTo(Role.CUSTOMER);
     assertThat(persisted.isActive()).isTrue();
-    assertThat(persisted.getLoginUserDetails().getPassword()).isEqualTo(password);
+    assertPersistedLogin(persisted.getLoginUserDetails(), request.login());
   }
 
   @Test
@@ -916,9 +940,13 @@ public class UserControllerIT {
     final var persisted = repository.findById(created.id()).orElseThrow();
     assertThat(persisted.getRole()).isEqualTo(Role.ADMIN);
     assertThat(persisted.isActive()).isFalse();
-    assertThat(persisted.getLoginUserDetails())
-        .usingRecursiveComparison()
-        .isEqualTo(original.login());
+    assertPersistedLogin(persisted.getLoginUserDetails(), original.login());
+  }
+
+  private void assertPersistedLogin(LoginUserDetailsJpaEmbeddable persisted, LoginRequest sent) {
+    assertThat(persisted.getEmail()).isEqualTo(sent.email());
+    assertThat(persisted.getPassword()).isNotEqualTo(sent.password());
+    assertThat(passwordEncoder.matches(sent.password(), persisted.getPassword())).isTrue();
   }
 
   private static LocalDateTime databaseTimestamp(LocalDateTime timestamp) {
