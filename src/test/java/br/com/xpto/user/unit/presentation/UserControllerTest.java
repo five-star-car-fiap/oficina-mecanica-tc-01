@@ -36,7 +36,7 @@ class UserControllerTest {
     // Given
     final var user = new User.Builder().id(42L).build();
     final var expected =
-        new UserResponse(42L, "Natasha Romanoff", "52998224725", null, null, null, null, null);
+        new UserResponse(42L, "Natasha Romanoff", "52998224725", null, null, null, null, null, null);
     given(mapper.toCommand(request)).willReturn(command);
     given(service.create(command)).willReturn(user);
     given(mapper.toResponse(user)).willReturn(expected);

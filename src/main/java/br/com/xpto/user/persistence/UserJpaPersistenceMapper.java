@@ -2,6 +2,7 @@ package br.com.xpto.user.persistence;
 
 import br.com.xpto.user.domain.Address;
 import br.com.xpto.user.domain.Contact;
+import br.com.xpto.user.domain.LoginUserDetails;
 import br.com.xpto.user.domain.User;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,9 @@ public class UserJpaPersistenceMapper {
         .cnpj(entity.getCnpj())
         .contact(toContactDomain(entity.getContact()))
         .address(toAddressDomain(entity.getAddress()))
+        .loginUserDetails(toLoginUserDetailsDomain(entity.getLoginUserDetails()))
+        .active(entity.isActive())
+        .role(entity.getRole())
         .createdAt(entity.getCreatedAt())
         .updatedAt(entity.getUpdatedAt())
         .build();
@@ -30,7 +34,7 @@ public class UserJpaPersistenceMapper {
     if (contact == null) {
       return null;
     }
-    return new Contact(contact.getPhone(), contact.getEmail());
+    return new Contact(contact.getPhone());
   }
 
   private Address toAddressDomain(AddressJpaEmbeddable address) {
@@ -47,6 +51,13 @@ public class UserJpaPersistenceMapper {
         address.getState());
   }
 
+  private LoginUserDetails toLoginUserDetailsDomain(LoginUserDetailsJpaEmbeddable login) {
+    if (login == null) {
+      return null;
+    }
+    return new LoginUserDetails(login.getEmail(), login.getPassword());
+  }
+
   public UserJpaEntity toEntity(User user) {
     return new UserJpaEntity.Builder()
         .id(user.id())
@@ -55,6 +66,9 @@ public class UserJpaPersistenceMapper {
         .cnpj(user.cnpj())
         .contact(toContactEntity(user.contact()))
         .address(toAddressEntity(user.address()))
+        .loginUserDetails(toLoginUserDetailsEntity(user.loginUserDetails()))
+        .active(user.active())
+        .role(user.role())
         .createdAt(user.createdAt())
         .updatedAt(user.updatedAt())
         .build();
@@ -64,7 +78,14 @@ public class UserJpaPersistenceMapper {
     if (contact == null) {
       return null;
     }
-    return new ContactJpaEmbeddable(contact.email(), contact.phone());
+    return new ContactJpaEmbeddable(contact.phone());
+  }
+
+  private LoginUserDetailsJpaEmbeddable toLoginUserDetailsEntity(LoginUserDetails login) {
+    if (login == null) {
+      return null;
+    }
+    return new LoginUserDetailsJpaEmbeddable(login.email(), login.password());
   }
 
   private AddressJpaEmbeddable toAddressEntity(Address address) {

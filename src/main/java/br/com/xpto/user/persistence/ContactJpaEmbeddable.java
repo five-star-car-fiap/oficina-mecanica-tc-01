@@ -8,19 +8,11 @@ public class ContactJpaEmbeddable {
   @Column(columnDefinition = "VARCHAR(20)", nullable = false, unique = true)
   private String phone;
 
-  @Column(columnDefinition = "VARCHAR(255)", nullable = false, unique = true)
-  private String email;
-
   /** used by only hibernate */
   public ContactJpaEmbeddable() {}
 
-  public ContactJpaEmbeddable(String email, String phone) {
-    this.email = email;
+  public ContactJpaEmbeddable(String phone) {
     this.phone = phone;
-  }
-
-  public String getEmail() {
-    return email;
   }
 
   public String getPhone() {
@@ -29,6 +21,6 @@ public class ContactJpaEmbeddable {
 
   @Override
   public String toString() {
-    return "Contact{" + "phone='" + phone + '\'' + ", email='" + email + '\'' + '}';
+    return "Contact{" + "phone='" + phone + '\'' + '}';
   }
 }

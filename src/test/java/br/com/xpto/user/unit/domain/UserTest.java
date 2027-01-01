@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.xpto.user.domain.Address;
 import br.com.xpto.user.domain.Contact;
+import br.com.xpto.user.domain.LoginUserDetails;
+import br.com.xpto.user.domain.Role;
 import br.com.xpto.user.domain.State;
 import br.com.xpto.user.domain.User;
 import java.time.LocalDateTime;
@@ -18,16 +20,17 @@ class UserTest {
     "Natasha Romanoff, 52998224725, , 11987654321, natasha.romanoff@example.com",
     "Tony Stark Indústrias Ltda, , 64257031000105, 4132340022, tony.stark@example.com"
   })
-  @DisplayName("Should preserve registration data and leave timestamps to persistence")
+  @DisplayName("Should create an active customer with the registration data and no timestamps")
   void shouldCreateNewUser(String name, String cpf, String cnpj, String phone, String email) {
     // Given
-    final var contact = new Contact(phone, email);
+    final var contact = new Contact(phone);
+    final var login = new LoginUserDetails(email, "Senha@123");
     final var address =
         new Address(
             "Avenida dos Vingadores", "616", null, "05417000", "Pinheiros", "São Paulo", State.SP);
 
     // When
-    final var user = User.create(name, cpf, cnpj, contact, address);
+    final var user = User.create(name, cpf, cnpj, contact, address, login);
 
     // Then
     assertThat(user.id()).isNull();
@@ -36,6 +39,9 @@ class UserTest {
     assertThat(user.cnpj()).isEqualTo(cnpj);
     assertThat(user.contact()).isEqualTo(contact);
     assertThat(user.address()).isEqualTo(address);
+    assertThat(user.loginUserDetails()).isEqualTo(login);
+    assertThat(user.active()).isTrue();
+    assertThat(user.role()).isEqualTo(Role.CUSTOMER);
     assertThat(user.createdAt()).isNull();
     assertThat(user.updatedAt()).isNull();
   }
@@ -45,10 +51,11 @@ class UserTest {
     "Natasha Romanoff, 52998224725, , 11987654321, natasha.romanoff@example.com",
     "Tony Stark Indústrias Ltda, , 64257031000105, 4132340022, tony.stark@example.com"
   })
-  @DisplayName("Should preserve identity and timestamps when changing the document number")
+  @DisplayName("Should preserve identity, login, status, role and timestamps when changing the document number")
   void shouldUpdateUser(String name, String cpf, String cnpj, String phone, String email) {
     // Given
-    final var contact = new Contact(phone, email);
+    final var contact = new Contact(phone);
+    final var login = new LoginUserDetails(email, "Senha@123");
     final var address =
         new Address(
             "Avenida dos Vingadores", "616", null, "05417000", "Pinheiros", "São Paulo", State.SP);
@@ -59,6 +66,9 @@ class UserTest {
             .name("Original User")
             .cpf(cpf == null ? null : "49628173022")
             .cnpj(cnpj == null ? null : "64257036000138")
+            .loginUserDetails(login)
+            .active(false)
+            .role(Role.ADMIN)
             .createdAt(createdAt)
             .updatedAt(createdAt.plusDays(1))
             .build();
@@ -73,6 +83,9 @@ class UserTest {
     assertThat(user.cnpj()).isEqualTo(cnpj);
     assertThat(user.contact()).isEqualTo(contact);
     assertThat(user.address()).isEqualTo(address);
+    assertThat(user.loginUserDetails()).isEqualTo(login);
+    assertThat(user.active()).isFalse();
+    assertThat(user.role()).isEqualTo(Role.ADMIN);
     assertThat(user.updatedAt()).isEqualTo(existing.updatedAt());
     assertThat(user.createdAt()).isEqualTo(createdAt);
   }

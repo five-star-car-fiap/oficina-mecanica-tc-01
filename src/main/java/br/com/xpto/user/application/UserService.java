@@ -59,13 +59,18 @@ public class UserService {
   public User create(CreateUserCommand command) {
     User user =
         User.create(
-            command.name(), command.cpf(), command.cnpj(), command.contact(), command.address());
+            command.name(),
+            command.cpf(),
+            command.cnpj(),
+            command.contact(),
+            command.address(),
+            command.login());
     UserJpaEntity saved = repository.save(persistenceMapper.toEntity(user));
     return persistenceMapper.toDomain(saved);
   }
 
   @Transactional
-  public User update(Long id, CreateUserCommand command) {
+  public User update(Long id, UpdateUserCommand command) {
     UserJpaEntity entity = findByIdOrThrow(id);
     User user = persistenceMapper.toDomain(entity);
     User updatedUser =

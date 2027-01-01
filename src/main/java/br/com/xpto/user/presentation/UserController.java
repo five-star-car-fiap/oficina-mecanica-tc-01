@@ -3,6 +3,7 @@ package br.com.xpto.user.presentation;
 import br.com.xpto.shared.presentation.ApiResponse;
 import br.com.xpto.shared.validation.ValidPageable;
 import br.com.xpto.user.application.CreateUserCommand;
+import br.com.xpto.user.application.UpdateUserCommand;
 import br.com.xpto.user.application.UserService;
 import br.com.xpto.user.domain.User;
 import jakarta.validation.Valid;
@@ -96,8 +97,8 @@ public class UserController {
   @PutMapping("/{id}")
   public ResponseEntity<ApiResponse<UserResponse>> update(
       @PathVariable @Positive(message = "User ID must be positive.") Long id,
-      @RequestBody @Valid CreateUserRequest request) {
-    CreateUserCommand command = userMapper.toCommand(request);
+      @RequestBody @Valid UpdateUserRequest request) {
+    UpdateUserCommand command = userMapper.toCommand(request);
     User user = userService.update(id, command);
     UserResponse response = userMapper.toResponse(user);
 

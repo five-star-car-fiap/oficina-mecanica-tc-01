@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.xpto.user.domain.Address;
 import br.com.xpto.user.domain.Contact;
+import br.com.xpto.user.domain.LoginUserDetails;
+import br.com.xpto.user.domain.Role;
 import br.com.xpto.user.domain.State;
 import br.com.xpto.user.domain.User;
 import br.com.xpto.user.persistence.UserJpaEntity;
@@ -21,7 +23,7 @@ class UserJpaPersistenceMapperTest {
   private final UserJpaPersistenceMapper mapper = new UserJpaPersistenceMapper();
 
   @Test
-  @DisplayName("Should preserve document, contact, address and timestamps in both directions")
+  @DisplayName("Should preserve document, contact, address, login, status, role and timestamps in both directions")
   void shouldMapUserAndEntity() {
     // Given
     final var created = LocalDateTime.of(2026, 1, 1, 10, 0);
@@ -31,7 +33,7 @@ class UserJpaPersistenceMapperTest {
             "Tony Stark Indústrias Ltda",
             null,
             "64257031000105",
-            new Contact("4132340022", "tony.stark@example.com"),
+            new Contact("4132340022"),
             new Address(
                 "Avenida do Reator Arc",
                 "85",
@@ -40,6 +42,9 @@ class UserJpaPersistenceMapperTest {
                 "Centro Cívico",
                 "Curitiba",
                 State.PR),
+            new LoginUserDetails("tony.stark@example.com", "Senha@123"),
+            true,
+            Role.ADMIN,
             created,
             created.plusDays(1));
 
@@ -65,6 +70,7 @@ class UserJpaPersistenceMapperTest {
     // Then
     assertThat(user.contact()).isNull();
     assertThat(user.address()).isNull();
+    assertThat(user.loginUserDetails()).isNull();
     assertThat(restored).usingRecursiveComparison().isEqualTo(entity);
   }
 

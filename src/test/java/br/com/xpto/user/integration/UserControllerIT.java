@@ -5,17 +5,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.xpto.shared.presentation.ApiResponse;
 import br.com.xpto.shared.presentation.ApiResponse.ApiError;
 import br.com.xpto.shared.presentation.ApiResponse.FieldError;
+import br.com.xpto.user.domain.Role;
 import br.com.xpto.user.domain.State;
+import br.com.xpto.user.persistence.UserJpaRepository;
 import br.com.xpto.user.presentation.AddressRequest;
 import br.com.xpto.user.presentation.ContactRequest;
 import br.com.xpto.user.presentation.ContactResponse;
 import br.com.xpto.user.presentation.CreateUserRequest;
+import br.com.xpto.user.presentation.LoginRequest;
+import br.com.xpto.user.presentation.UpdateUserRequest;
 import br.com.xpto.user.presentation.UserResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,6 +36,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -39,6 +46,10 @@ public class UserControllerIT {
   @Autowired private TestRestTemplate restTemplate;
 
   @Autowired private ObjectMapper objectMapper;
+
+  @Autowired private UserJpaRepository repository;
+
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   private static final ParameterizedTypeReference<ApiResponse<UserResponse>> SUCCESS_RESPONSE =
       new ParameterizedTypeReference<>() {};
@@ -68,8 +79,10 @@ public class UserControllerIT {
     return body.error();
   }
 
-  private final ContactRequest contact =
-      new ContactRequest("11987654321", "natasha.romanoff@example.com");
+  private final ContactRequest contact = new ContactRequest("11987654321");
+
+  private final LoginRequest login =
+      new LoginRequest("natasha.romanoff@example.com", "Senha@123");
 
   private final AddressRequest address =
       new AddressRequest(
@@ -82,7 +95,8 @@ public class UserControllerIT {
           State.SP);
 
   private CreateUserRequest individualRequest() {
-    return new CreateUserRequest("Natasha Romanoff", "52998224725", null, contact, address);
+    return new CreateUserRequest(
+        "Natasha Romanoff", "52998224725", null, contact, address, login);
   }
 
   @Test
@@ -102,6 +116,7 @@ public class UserControllerIT {
     assertThat(user.contact().phone()).isEqualTo("11900000021");
     assertThat(user.createdAt()).isNotNull();
     assertThat(user.name()).isEqualTo("Steve Rogers");
+    assertThat(user.email()).isEqualTo("steve.rogers@example.com");
     assertThat(user.address().zipCode()).isEqualTo("05417000");
     assertThat(user.address().state()).isEqualTo(State.SP);
   }
@@ -294,15 +309,14 @@ public class UserControllerIT {
 
   @ParameterizedTest
   @CsvSource({
-    "64257031000105, Tony Stark Indústrias Ltda, 4132340022, tony.stark@example.com",
-    "64257032000150, Clint Barton Treinamentos Ltda, 51900000024, clint.barton+arco@example.com",
-    "64257033000102, Thor Odinson Energia Ltda, 11900000026, thor.odinson@example.com",
-    "64257034000149, Scott Lang Tecnologia Ltda, 69900000028, scott.lang@example.com",
-    "64257035000193, Carol Danvers Aviação Ltda, 81900000030, carol.danvers@example.com"
+    "64257031000105, Tony Stark Indústrias Ltda, 4132340022",
+    "64257032000150, Clint Barton Treinamentos Ltda, 51900000024",
+    "64257033000102, Thor Odinson Energia Ltda, 11900000026",
+    "64257034000149, Scott Lang Tecnologia Ltda, 69900000028",
+    "64257035000193, Carol Danvers Aviação Ltda, 81900000030"
   })
   @DisplayName("Should return 200 and the company for an existing CNPJ")
-  void shouldReturnUserWhenSearchingByValidCnpj(
-      String cnpj, String name, String phone, String email) {
+  void shouldReturnUserWhenSearchingByValidCnpj(String cnpj, String name, String phone) {
     // Given
     final var uri = "/v1/users?cnpj={cnpj}";
 
@@ -314,7 +328,7 @@ public class UserControllerIT {
     final var user = assertSuccess(response, HttpStatus.OK);
     assertThat(user.name()).isEqualTo(name);
     assertThat(user.cpf()).isNull();
-    assertThat(user.contact()).isEqualTo(new ContactResponse(phone, email));
+    assertThat(user.contact()).isEqualTo(new ContactResponse(phone));
     assertThat(user.cnpj()).isEqualTo(cnpj);
   }
 
@@ -384,10 +398,13 @@ public class UserControllerIT {
     assertThat(response.getHeaders().getLocation().getPath())
         .isEqualTo("/v1/users/" + created.id());
     assertThat(created.name()).isEqualTo(individual.name());
+    assertThat(created.email()).isEqualTo(individual.login().email());
     assertThat(created.cpf()).isEqualTo(individual.cpf());
     assertThat(created.cnpj()).isNull();
     assertThat(created.contact().phone()).isEqualTo(individual.contact().phone());
-    assertThat(created.contact().email()).isEqualTo(individual.contact().email());
+    final var persisted = repository.findById(created.id()).orElseThrow();
+    assertThat(persisted.isActive()).isTrue();
+    assertThat(persisted.getRole()).isEqualTo(Role.CUSTOMER);
     final var found = assertSuccess(lookup, HttpStatus.OK);
     assertThat(created.updatedAt()).isNull();
     assertPersistedUser(found, created);
@@ -403,8 +420,9 @@ public class UserControllerIT {
             "Pepper Potts Tecnologia Ltda",
             null,
             "64257036000138",
-            new ContactRequest("11987654322", "pepper.potts@example.com"),
-            address);
+            new ContactRequest("11987654322"),
+            address,
+            new LoginRequest("pepper.potts@example.com", "Senha@123"));
 
     // When
     final var response =
@@ -424,10 +442,10 @@ public class UserControllerIT {
     assertThat(response.getHeaders().getLocation().getPath())
         .isEqualTo("/v1/users/" + created.id());
     assertThat(created.name()).isEqualTo(company.name());
+    assertThat(created.email()).isEqualTo(company.login().email());
     assertThat(created.cpf()).isNull();
     assertThat(created.cnpj()).isEqualTo(company.cnpj());
     assertThat(created.contact().phone()).isEqualTo(company.contact().phone());
-    assertThat(created.contact().email()).isEqualTo(company.contact().email());
     final var found = assertSuccess(lookup, HttpStatus.OK);
     assertThat(created.updatedAt()).isNull();
     assertPersistedUser(found, created);
@@ -447,7 +465,12 @@ public class UserControllerIT {
     final var uri = "/v1/users";
     final var request =
         new CreateUserRequest(
-            "Vision Westview", cpf, cnpj, new ContactRequest(phone, email), address);
+            "Vision Westview",
+            cpf,
+            cnpj,
+            new ContactRequest(phone),
+            address,
+            new LoginRequest(email, "Senha@123"));
 
     // When
     final var response =
@@ -464,7 +487,8 @@ public class UserControllerIT {
     // Given
     ObjectNode body = objectMapper.valueToTree(individualRequest());
     body.remove("cpf");
-    body.withObject("/contact").put("phone", "").put("email", "invalid");
+    body.withObject("/contact").put("phone", "");
+    body.withObject("/login").put("email", "invalid").put("password", "Senha123");
     body.withObject("/address").put("zipCode", "123");
 
     // When
@@ -474,13 +498,22 @@ public class UserControllerIT {
 
     // Then
     final var error = assertError(response, HttpStatus.BAD_REQUEST, "Invalid data.");
-    assertThat(error.fields())
-        .containsExactlyInAnyOrder(
-            new FieldError("documentValid", "Either CPF or CNPJ must be provided, but not both."),
-            new FieldError("contact.phone", "Phone is required."),
-            new FieldError("contact.phone", "Invalid phone."),
-            new FieldError("contact.email", "Invalid email."),
-            new FieldError("address.zipCode", "Invalid zip code."));
+    final var expected =
+        new ArrayList<>(
+            List.of(
+                new FieldError(
+                    "documentValid", "Either CPF or CNPJ must be provided, but not both."),
+                new FieldError("contact.phone", "Phone is required."),
+                new FieldError("contact.phone", "Invalid phone."),
+                new FieldError("address.zipCode", "Invalid zip code.")));
+    if (method.equals("POST")) {
+      expected.add(new FieldError("login.email", "Invalid email."));
+      expected.add(
+          new FieldError(
+              "login.password",
+              "Password must contain at least one letter, one number and one special character."));
+    }
+    assertThat(error.fields()).containsExactlyInAnyOrderElementsOf(expected);
   }
 
   @ParameterizedTest(name = "{0} {1}")
@@ -582,7 +615,7 @@ public class UserControllerIT {
   @CsvSource({
     "'{\"contact\":[]}', contact",
     "'{\"address\":false}', address",
-    "'{\"contact\":{\"email\":{}}}', email",
+    "'{\"login\":{\"email\":{}}}', email",
     "'{\"address\":{\"zipCode\":[]}}', zipCode"
   })
   @DisplayName("Should return 400 and identify the field with an incompatible JSON type")
@@ -670,22 +703,27 @@ public class UserControllerIT {
     "83746210950, , 11990001111, 11990001112",
     ", 83746210000150, 11990001113, 11990001114"
   })
-  @DisplayName("Should persist changes to name, contact and address and return 200")
+  @DisplayName("Should persist changes to name, contact and address, keep the login and return 200")
   void shouldUpdateUser(String cpf, String cnpj, String phone, String newPhone) {
     // Given
     final var original =
         new CreateUserRequest(
-            "Original User", cpf, cnpj, new ContactRequest(phone, phone + "@example.com"), address);
+            "Original User",
+            cpf,
+            cnpj,
+            new ContactRequest(phone),
+            address,
+            new LoginRequest(phone + "@example.com", "Senha@123"));
     final var created =
         assertSuccess(
             restTemplate.exchange(
                 "/v1/users", HttpMethod.POST, new HttpEntity<>(original), SUCCESS_RESPONSE),
             HttpStatus.CREATED);
     final var uri = "/v1/users/" + created.id();
-    final var newContact = new ContactRequest(newPhone, newPhone + "@example.com");
+    final var newContact = new ContactRequest(newPhone);
     final var newAddress =
         new AddressRequest("Rua Nova", "42", null, "01001000", "Centro", "São Paulo", State.SP);
-    final var request = new CreateUserRequest("Updated User", cpf, cnpj, newContact, newAddress);
+    final var request = new UpdateUserRequest("Updated User", cpf, cnpj, newContact, newAddress);
 
     // When
     final var response =
@@ -699,9 +737,13 @@ public class UserControllerIT {
     assertThat(updated.cpf()).isEqualTo(cpf);
     assertThat(updated.cnpj()).isEqualTo(cnpj);
     assertThat(updated.name()).isEqualTo(request.name());
+    assertThat(updated.email()).isEqualTo(original.login().email());
     assertThat(updated.contact()).usingRecursiveComparison().isEqualTo(newContact);
     assertThat(updated.address()).usingRecursiveComparison().isEqualTo(newAddress);
     assertPersistedUser(fetchUser(uri), updated);
+    final var persistedLogin =
+        repository.findById(created.id()).orElseThrow().getLoginUserDetails();
+    assertThat(persistedLogin).usingRecursiveComparison().isEqualTo(original.login());
   }
 
   @ParameterizedTest
@@ -711,7 +753,7 @@ public class UserControllerIT {
     // Given
     final var existing = fetchUser("/v1/users?" + query);
     final var uri = "/v1/users/" + existing.id();
-    final var request = new CreateUserRequest("Updated User", cpf, cnpj, contact, address);
+    final var request = new UpdateUserRequest("Updated User", cpf, cnpj, contact, address);
 
     // When
     final var response =
@@ -722,16 +764,15 @@ public class UserControllerIT {
     assertThat(fetchUser(uri)).isEqualTo(existing);
   }
 
-  @ParameterizedTest
-  @CsvSource({"11900000021, updated@example.com", "11990001115, steve.rogers@example.com"})
-  @DisplayName("Should return 409 when another user owns the phone or email")
-  void shouldRejectDuplicateContactOnUpdate(String phone, String email) {
+  @Test
+  @DisplayName("Should return 409 when another user owns the phone")
+  void shouldRejectDuplicateContactOnUpdate() {
     // Given
     final var existing = fetchUser("/v1/users?cpf=49628173103");
     final var uri = "/v1/users/" + existing.id();
     final var request =
-        new CreateUserRequest(
-            "Updated User", existing.cpf(), null, new ContactRequest(phone, email), address);
+        new UpdateUserRequest(
+            "Updated User", existing.cpf(), null, new ContactRequest("11900000021"), address);
 
     // When
     final var response =
@@ -762,7 +803,7 @@ public class UserControllerIT {
   @DisplayName("Should return 400 without a document")
   void shouldRejectWithoutDocument(String method, String uri) {
     // Given
-    final var request = new CreateUserRequest("Updated User", null, null, contact, address);
+    final var request = new CreateUserRequest("Updated User", null, null, contact, address, login);
 
     // When
     final var response =
@@ -775,6 +816,109 @@ public class UserControllerIT {
         "Invalid data.",
         "documentValid",
         "Either CPF or CNPJ must be provided, but not both.");
+  }
+
+  @Test
+  @DisplayName("Should return 400 when the login is missing on creation")
+  void shouldRejectCreationWithoutLogin() {
+    // Given
+    ObjectNode body = objectMapper.valueToTree(individualRequest());
+    body.remove("login");
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            "/v1/users", HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(response, "Invalid data.", "login", "Login is required.");
+  }
+
+  @ParameterizedTest(name = "{0} characters")
+  @CsvSource({
+    "7, Password must have at least 8 characters.",
+    "256, Password must not exceed 255 characters."
+  })
+  @DisplayName("Should return 400 when the password length is out of bounds")
+  void shouldRejectPasswordLengthOutOfBounds(int length, String message) {
+    // Given
+    ObjectNode body = objectMapper.valueToTree(individualRequest());
+    body.withObject("/login").put("password", "Ab@1" + "a".repeat(length - 4));
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            "/v1/users", HttpMethod.POST, new HttpEntity<>(body), ERROR_RESPONSE);
+
+    // Then
+    assertBadRequest(response, "Invalid data.", "login.password", message);
+  }
+
+  @Test
+  @DisplayName("Should ignore role and active sent on creation and accept the longest password")
+  void shouldIgnoreRoleAndActiveOnCreation() {
+    // Given
+    final var password = "Ab@1" + "a".repeat(251);
+    final var request =
+        new CreateUserRequest(
+            "Peter Parker",
+            "73190528497",
+            null,
+            new ContactRequest("11990002221"),
+            address,
+            new LoginRequest("peter.parker@example.com", password));
+    ObjectNode body = objectMapper.valueToTree(request);
+    body.put("role", "ADMIN").put("active", false);
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            "/v1/users", HttpMethod.POST, new HttpEntity<>(body), SUCCESS_RESPONSE);
+
+    // Then
+    final var created = assertSuccess(response, HttpStatus.CREATED);
+    final var persisted = repository.findById(created.id()).orElseThrow();
+    assertThat(persisted.getRole()).isEqualTo(Role.CUSTOMER);
+    assertThat(persisted.isActive()).isTrue();
+    assertThat(persisted.getLoginUserDetails().getPassword()).isEqualTo(password);
+  }
+
+  @Test
+  @DisplayName("Should keep role, active and login when they are sent on update")
+  void shouldKeepRoleActiveAndLoginOnUpdate() {
+    // Given
+    final var original =
+        new CreateUserRequest(
+            "Stephen Strange",
+            "73190536597",
+            null,
+            new ContactRequest("11990002222"),
+            address,
+            new LoginRequest("stephen.strange@example.com", "Senha@123"));
+    final var created =
+        assertSuccess(
+            restTemplate.exchange(
+                "/v1/users", HttpMethod.POST, new HttpEntity<>(original), SUCCESS_RESPONSE),
+            HttpStatus.CREATED);
+    jdbcTemplate.update(
+        "UPDATE `user` SET active = FALSE, role = 'ADMIN' WHERE id = ?", created.id());
+    ObjectNode body = objectMapper.valueToTree(original);
+    body.put("name", "Updated User").put("role", "CUSTOMER").put("active", true);
+    body.withObject("/login").put("email", "other@example.com").put("password", "Outra@456");
+
+    // When
+    final var response =
+        restTemplate.exchange(
+            "/v1/users/" + created.id(), HttpMethod.PUT, new HttpEntity<>(body), SUCCESS_RESPONSE);
+
+    // Then
+    assertThat(assertSuccess(response, HttpStatus.OK).name()).isEqualTo("Updated User");
+    final var persisted = repository.findById(created.id()).orElseThrow();
+    assertThat(persisted.getRole()).isEqualTo(Role.ADMIN);
+    assertThat(persisted.isActive()).isFalse();
+    assertThat(persisted.getLoginUserDetails())
+        .usingRecursiveComparison()
+        .isEqualTo(original.login());
   }
 
   private static LocalDateTime databaseTimestamp(LocalDateTime timestamp) {
