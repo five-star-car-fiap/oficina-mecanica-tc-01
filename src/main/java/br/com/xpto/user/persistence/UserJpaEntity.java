@@ -2,15 +2,20 @@ package br.com.xpto.user.persistence;
 
 import static jakarta.persistence.GenerationType.IDENTITY;
 
+import br.com.xpto.user.domain.Role;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "user")
@@ -32,6 +37,16 @@ public class UserJpaEntity {
 
   @Embedded private AddressJpaEmbeddable address;
 
+  @Embedded private LoginUserDetailsJpaEmbeddable loginUserDetails;
+
+  @Column(nullable = false)
+  private boolean active;
+
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.VARCHAR)
+  @Column(nullable = false, length = 20)
+  private Role role;
+
   @Column(nullable = false, name = "created_at")
   private LocalDateTime createdAt;
 
@@ -48,6 +63,9 @@ public class UserJpaEntity {
       String cnpj,
       ContactJpaEmbeddable contact,
       AddressJpaEmbeddable address,
+      LoginUserDetailsJpaEmbeddable loginUserDetails,
+      boolean active,
+      Role role,
       LocalDateTime createdAt,
       LocalDateTime updatedAt) {
     this.id = id;
@@ -56,6 +74,9 @@ public class UserJpaEntity {
     this.cnpj = cnpj;
     this.contact = contact;
     this.address = address;
+    this.loginUserDetails = loginUserDetails;
+    this.active = active;
+    this.role = role;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -82,6 +103,18 @@ public class UserJpaEntity {
 
   public AddressJpaEmbeddable getAddress() {
     return address;
+  }
+
+  public LoginUserDetailsJpaEmbeddable getLoginUserDetails() {
+    return loginUserDetails;
+  }
+
+  public boolean isActive() {
+    return active;
+  }
+
+  public Role getRole() {
+    return role;
   }
 
   public ContactJpaEmbeddable getContact() {
@@ -112,6 +145,9 @@ public class UserJpaEntity {
     private String cnpj;
     private ContactJpaEmbeddable contact;
     private AddressJpaEmbeddable address;
+    private LoginUserDetailsJpaEmbeddable loginUserDetails;
+    private boolean active;
+    private Role role;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -147,6 +183,21 @@ public class UserJpaEntity {
       return this;
     }
 
+    public Builder loginUserDetails(LoginUserDetailsJpaEmbeddable loginUserDetails) {
+      this.loginUserDetails = loginUserDetails;
+      return this;
+    }
+
+    public Builder active(boolean active) {
+      this.active = active;
+      return this;
+    }
+
+    public Builder role(Role role) {
+      this.role = role;
+      return this;
+    }
+
     public Builder createdAt(LocalDateTime createdAt) {
       this.createdAt = createdAt;
       return this;
@@ -158,7 +209,18 @@ public class UserJpaEntity {
     }
 
     public UserJpaEntity build() {
-      return new UserJpaEntity(id, name, cpf, cnpj, contact, address, createdAt, updatedAt);
+      return new UserJpaEntity(
+          id,
+          name,
+          cpf,
+          cnpj,
+          contact,
+          address,
+          loginUserDetails,
+          active,
+          role,
+          createdAt,
+          updatedAt);
     }
   }
 }
