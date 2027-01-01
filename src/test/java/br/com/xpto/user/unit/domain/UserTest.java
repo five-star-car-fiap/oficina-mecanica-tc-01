@@ -18,17 +18,16 @@ class UserTest {
     "Natasha Romanoff, 52998224725, , 11987654321, natasha.romanoff@example.com",
     "Tony Stark Indústrias Ltda, , 64257031000105, 4132340022, tony.stark@example.com"
   })
-  @DisplayName("Should preserve registration data and initialize only the creation timestamp")
+  @DisplayName("Should preserve registration data and leave timestamps to persistence")
   void shouldCreateNewUser(String name, String cpf, String cnpj, String phone, String email) {
     // Given
     final var contact = new Contact(phone, email);
     final var address =
         new Address(
             "Avenida dos Vingadores", "616", null, "05417000", "Pinheiros", "São Paulo", State.SP);
-    final var before = LocalDateTime.now().withNano(0);
 
     // When
-    final var user = User.createNew(name, cpf, cnpj, contact, address);
+    final var user = User.create(name, cpf, cnpj, contact, address);
 
     // Then
     assertThat(user.id()).isNull();
@@ -37,8 +36,44 @@ class UserTest {
     assertThat(user.cnpj()).isEqualTo(cnpj);
     assertThat(user.contact()).isEqualTo(contact);
     assertThat(user.address()).isEqualTo(address);
-    assertThat(user.createdAt()).isBetween(before, LocalDateTime.now());
-    assertThat(user.createdAt().getNano()).isZero();
+    assertThat(user.createdAt()).isNull();
     assertThat(user.updatedAt()).isNull();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "Natasha Romanoff, 52998224725, , 11987654321, natasha.romanoff@example.com",
+    "Tony Stark Indústrias Ltda, , 64257031000105, 4132340022, tony.stark@example.com"
+  })
+  @DisplayName("Should preserve identity and timestamps when changing the document number")
+  void shouldUpdateUser(String name, String cpf, String cnpj, String phone, String email) {
+    // Given
+    final var contact = new Contact(phone, email);
+    final var address =
+        new Address(
+            "Avenida dos Vingadores", "616", null, "05417000", "Pinheiros", "São Paulo", State.SP);
+    final var createdAt = LocalDateTime.of(2025, 1, 1, 12, 0);
+    final var existing =
+        User.builder()
+            .id(42L)
+            .name("Original User")
+            .cpf(cpf == null ? null : "49628173022")
+            .cnpj(cnpj == null ? null : "64257036000138")
+            .createdAt(createdAt)
+            .updatedAt(createdAt.plusDays(1))
+            .build();
+
+    // When
+    final var user = existing.update(name, cpf, cnpj, contact, address);
+
+    // Then
+    assertThat(user.id()).isEqualTo(42L);
+    assertThat(user.name()).isEqualTo(name);
+    assertThat(user.cpf()).isEqualTo(cpf);
+    assertThat(user.cnpj()).isEqualTo(cnpj);
+    assertThat(user.contact()).isEqualTo(contact);
+    assertThat(user.address()).isEqualTo(address);
+    assertThat(user.updatedAt()).isEqualTo(existing.updatedAt());
+    assertThat(user.createdAt()).isEqualTo(createdAt);
   }
 }
