@@ -38,16 +38,18 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("UserService - Unit Tests")
 class UserServiceTest {
   @Mock private UserJpaRepository repository;
   @Mock private UserJpaPersistenceMapper persistenceMapper;
+  @Mock private PasswordEncoder passwordEncoder;
   @InjectMocks private UserService service;
 
   @Test
-  @DisplayName("Should map the new user, save it and return the persisted user")
+  @DisplayName("Should hash the password, save the new user and return the persisted user")
   void shouldCreateAndPersistUser() {
     // Given
     final var command =
@@ -69,6 +71,7 @@ class UserServiceTest {
     final var saved = new UserJpaEntity.Builder().id(1L).build();
     final var expected = new User.Builder().id(1L).build();
     given(persistenceMapper.toEntity(any(User.class))).willReturn(entity);
+    given(passwordEncoder.encode("Senha@123")).willReturn("hashed-password");
     given(repository.save(entity)).willReturn(saved);
     given(persistenceMapper.toDomain(saved)).willReturn(expected);
 
@@ -88,7 +91,8 @@ class UserServiceTest {
     assertThat(user.cnpj()).isNull();
     assertThat(user.contact()).isEqualTo(command.contact());
     assertThat(user.address()).isEqualTo(command.address());
-    assertThat(user.loginUserDetails()).isEqualTo(command.login());
+    assertThat(user.loginUserDetails())
+        .isEqualTo(new LoginUserDetails("natasha.romanoff@example.com", "hashed-password"));
     assertThat(user.active()).isTrue();
     assertThat(user.role()).isEqualTo(Role.CUSTOMER);
     assertThat(result).isSameAs(expected);
@@ -259,7 +263,7 @@ class UserServiceTest {
                 "Pinheiros",
                 "São Paulo",
                 State.SP));
-    final var login = new LoginUserDetails("natasha.romanoff@example.com", "Senha@123");
+    final var login = new LoginUserDetails("natasha.romanoff@example.com", "hashed-password");
     final var createdAt = LocalDateTime.of(2025, 1, 1, 12, 0);
     final var existing =
         new UserJpaEntity.Builder().id(1L).cpf(command.cpf()).createdAt(createdAt).build();
@@ -305,6 +309,7 @@ class UserServiceTest {
     assertThat(user.active()).isFalse();
     assertThat(user.role()).isEqualTo(Role.ADMIN);
     assertThat(result).isSameAs(expected);
+    then(passwordEncoder).shouldHaveNoInteractions();
   }
 
   @ParameterizedTest

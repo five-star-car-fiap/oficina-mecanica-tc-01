@@ -8,7 +8,7 @@ public class LoginUserDetailsJpaEmbeddable {
   @Column(columnDefinition = "VARCHAR(255)", nullable = false, unique = true)
   private String email;
 
-  @Column(columnDefinition = "VARCHAR(255)")
+  @Column(columnDefinition = "VARCHAR(60)", length = 60)
   private String password;
 
   /** used only by hibernate */
