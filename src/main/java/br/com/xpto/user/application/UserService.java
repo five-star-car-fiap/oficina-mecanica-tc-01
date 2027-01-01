@@ -1,12 +1,14 @@
 package br.com.xpto.user.application;
 
 import br.com.xpto.shared.exception.ResourceNotFoundException;
+import br.com.xpto.user.domain.LoginUserDetails;
 import br.com.xpto.user.domain.User;
 import br.com.xpto.user.persistence.UserJpaEntity;
 import br.com.xpto.user.persistence.UserJpaPersistenceMapper;
 import br.com.xpto.user.persistence.UserJpaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,10 +17,15 @@ public class UserService {
 
   private final UserJpaRepository repository;
   private final UserJpaPersistenceMapper persistenceMapper;
+  private final PasswordEncoder passwordEncoder;
 
-  public UserService(UserJpaRepository repository, UserJpaPersistenceMapper persistenceMapper) {
+  public UserService(
+      UserJpaRepository repository,
+      UserJpaPersistenceMapper persistenceMapper,
+      PasswordEncoder passwordEncoder) {
     this.repository = repository;
     this.persistenceMapper = persistenceMapper;
+    this.passwordEncoder = passwordEncoder;
   }
 
   @Transactional(readOnly = true)
@@ -57,6 +64,7 @@ public class UserService {
 
   @Transactional
   public User create(CreateUserCommand command) {
+    LoginUserDetails loginConfiguredWithHash = configurePasswordWithHash(command.login());
     User user =
         User.create(
             command.name(),
@@ -64,9 +72,14 @@ public class UserService {
             command.cnpj(),
             command.contact(),
             command.address(),
-            command.login());
+            loginConfiguredWithHash);
     UserJpaEntity saved = repository.save(persistenceMapper.toEntity(user));
     return persistenceMapper.toDomain(saved);
+  }
+
+  private LoginUserDetails configurePasswordWithHash(LoginUserDetails loginUserDetails) {
+    final var passwordHashed = passwordEncoder.encode(loginUserDetails.password());
+    return new LoginUserDetails(loginUserDetails.email(), passwordHashed);
   }
 
   @Transactional
