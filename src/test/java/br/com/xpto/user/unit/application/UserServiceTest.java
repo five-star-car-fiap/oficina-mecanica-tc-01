@@ -10,9 +10,12 @@ import static org.mockito.Mockito.inOrder;
 import br.com.xpto.shared.exception.ImmutableFieldException;
 import br.com.xpto.shared.exception.ResourceNotFoundException;
 import br.com.xpto.user.application.CreateUserCommand;
+import br.com.xpto.user.application.UpdateUserCommand;
 import br.com.xpto.user.application.UserService;
 import br.com.xpto.user.domain.Address;
 import br.com.xpto.user.domain.Contact;
+import br.com.xpto.user.domain.LoginUserDetails;
+import br.com.xpto.user.domain.Role;
 import br.com.xpto.user.domain.State;
 import br.com.xpto.user.domain.User;
 import br.com.xpto.user.persistence.UserJpaEntity;
@@ -52,7 +55,7 @@ class UserServiceTest {
             "Natasha Romanoff",
             "52998224725",
             null,
-            new Contact("11987654321", "natasha.romanoff@example.com"),
+            new Contact("11987654321"),
             new Address(
                 "Avenida dos Vingadores",
                 "616",
@@ -60,7 +63,8 @@ class UserServiceTest {
                 "05417000",
                 "Pinheiros",
                 "São Paulo",
-                State.SP));
+                State.SP),
+            new LoginUserDetails("natasha.romanoff@example.com", "Senha@123"));
     final var entity = new UserJpaEntity.Builder().build();
     final var saved = new UserJpaEntity.Builder().id(1L).build();
     final var expected = new User.Builder().id(1L).build();
@@ -84,6 +88,9 @@ class UserServiceTest {
     assertThat(user.cnpj()).isNull();
     assertThat(user.contact()).isEqualTo(command.contact());
     assertThat(user.address()).isEqualTo(command.address());
+    assertThat(user.loginUserDetails()).isEqualTo(command.login());
+    assertThat(user.active()).isTrue();
+    assertThat(user.role()).isEqualTo(Role.CUSTOMER);
     assertThat(result).isSameAs(expected);
   }
 
@@ -235,15 +242,15 @@ class UserServiceTest {
   }
 
   @Test
-  @DisplayName("Should update the existing user and preserve identity and creation time")
+  @DisplayName("Should update the existing user and preserve identity, login, status, role and creation time")
   void shouldUpdateAndPersistUser() {
     // Given
     final var command =
-        new CreateUserCommand(
+        new UpdateUserCommand(
             "Natasha Romanoff",
             "52998224725",
             null,
-            new Contact("11987654321", "natasha.romanoff@example.com"),
+            new Contact("11987654321"),
             new Address(
                 "Avenida dos Vingadores",
                 "616",
@@ -252,10 +259,19 @@ class UserServiceTest {
                 "Pinheiros",
                 "São Paulo",
                 State.SP));
+    final var login = new LoginUserDetails("natasha.romanoff@example.com", "Senha@123");
     final var createdAt = LocalDateTime.of(2025, 1, 1, 12, 0);
     final var existing =
         new UserJpaEntity.Builder().id(1L).cpf(command.cpf()).createdAt(createdAt).build();
-    final var original = new User.Builder().id(1L).cpf(command.cpf()).createdAt(createdAt).build();
+    final var original =
+        new User.Builder()
+            .id(1L)
+            .cpf(command.cpf())
+            .loginUserDetails(login)
+            .active(false)
+            .role(Role.ADMIN)
+            .createdAt(createdAt)
+            .build();
     given(repository.findById(1L)).willReturn(Optional.of(existing));
     given(persistenceMapper.toDomain(existing)).willReturn(original);
     final var entity = new UserJpaEntity.Builder().build();
@@ -285,6 +301,9 @@ class UserServiceTest {
     assertThat(user.cnpj()).isNull();
     assertThat(user.contact()).isEqualTo(command.contact());
     assertThat(user.address()).isEqualTo(command.address());
+    assertThat(user.loginUserDetails()).isEqualTo(login);
+    assertThat(user.active()).isFalse();
+    assertThat(user.role()).isEqualTo(Role.ADMIN);
     assertThat(result).isSameAs(expected);
   }
 
@@ -297,7 +316,7 @@ class UserServiceTest {
   void shouldRejectPersonTypeChange(String cpf, String cnpj, String newCpf, String newCnpj) {
     // Given
     final var existing = new UserJpaEntity.Builder().id(1L).cpf(cpf).cnpj(cnpj).build();
-    final var command = new CreateUserCommand("Updated User", newCpf, newCnpj, null, null);
+    final var command = new UpdateUserCommand("Updated User", newCpf, newCnpj, null, null);
     given(repository.findById(1L)).willReturn(Optional.of(existing));
     given(persistenceMapper.toDomain(existing))
         .willReturn(User.builder().id(1L).cpf(cpf).cnpj(cnpj).build());
@@ -316,7 +335,7 @@ class UserServiceTest {
 
   @Test
   @DisplayName("Should reject an update when the user does not exist")
-  void shouldRejectUpdateForMissingUser(@Mock CreateUserCommand command) {
+  void shouldRejectUpdateForMissingUser(@Mock UpdateUserCommand command) {
     // Given
     given(repository.findById(42L)).willReturn(Optional.empty());
 

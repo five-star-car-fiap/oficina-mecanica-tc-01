@@ -7,6 +7,7 @@ import br.com.xpto.user.domain.State;
 import br.com.xpto.user.presentation.AddressRequest;
 import br.com.xpto.user.presentation.ContactRequest;
 import br.com.xpto.user.presentation.CreateUserRequest;
+import br.com.xpto.user.presentation.LoginRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -47,9 +48,10 @@ class CreateUserRequestTest {
         "Natasha Romanoff",
         cpf,
         cnpj,
-        new ContactRequest("11987654321", "natasha.romanoff@example.com"),
+        new ContactRequest("11987654321"),
         new AddressRequest(
-            "Avenida dos Vingadores", "616", null, "05417000", "Pinheiros", "São Paulo", State.SP));
+            "Avenida dos Vingadores", "616", null, "05417000", "Pinheiros", "São Paulo", State.SP),
+        new LoginRequest("natasha.romanoff@example.com", "Senha@123"));
   }
 
   static Stream<Arguments> documents() {
@@ -81,10 +83,10 @@ class CreateUserRequestTest {
   }
 
   @Test
-  @DisplayName("Should require contact and address")
-  void shouldRequireContactAndAddress() {
+  @DisplayName("Should require contact, address and login")
+  void shouldRequireContactAddressAndLogin() {
     // Given
-    final var request = new CreateUserRequest("Natasha Romanoff", CPF, null, null, null);
+    final var request = new CreateUserRequest("Natasha Romanoff", CPF, null, null, null, null);
 
     // When
     final var violations = validator.validate(request);
@@ -92,14 +94,15 @@ class CreateUserRequestTest {
     // Then
     assertThat(violations)
         .extracting(v -> v.getPropertyPath().toString())
-        .containsExactlyInAnyOrder("contact", "address");
+        .containsExactlyInAnyOrder("contact", "address", "login");
   }
 
   @Test
-  @DisplayName("Should validate nested contact and address fields")
-  void shouldValidateNestedContactAndAddress() {
+  @DisplayName("Should validate nested contact, address and login fields")
+  void shouldValidateNestedContactAddressAndLogin() {
     // Given
-    final var contact = new ContactRequest("11987654321", "invalid");
+    final var contact = new ContactRequest("123");
+    final var login = new LoginRequest("invalid", "Senha123");
     final var address =
         new AddressRequest(
             "Avenida dos Vingadores",
@@ -109,7 +112,8 @@ class CreateUserRequestTest {
             "Pinheiros",
             "São Paulo",
             State.SP);
-    final var request = new CreateUserRequest("Natasha Romanoff", CPF, null, contact, address);
+    final var request =
+        new CreateUserRequest("Natasha Romanoff", CPF, null, contact, address, login);
 
     // When
     final var violations = validator.validate(request);
@@ -117,20 +121,36 @@ class CreateUserRequestTest {
     // Then
     assertThat(violations)
         .extracting(v -> v.getPropertyPath().toString())
-        .containsExactlyInAnyOrder("contact.email", "address.number", "address.zipCode");
+        .containsExactlyInAnyOrder(
+            "contact.phone",
+            "address.number",
+            "address.zipCode",
+            "login.email",
+            "login.password");
   }
 
   private static Class<?> requestType(String field) {
     return switch (field) {
       case "name", "cpf", "cnpj" -> CreateUserRequest.class;
-      case "phone", "email" -> ContactRequest.class;
+      case "phone" -> ContactRequest.class;
+      case "email", "password" -> LoginRequest.class;
       default -> AddressRequest.class;
     };
   }
 
   @ParameterizedTest
   @ValueSource(
-      strings = {"name", "phone", "email", "street", "number", "zipCode", "neighborhood", "city"})
+      strings = {
+        "name",
+        "phone",
+        "email",
+        "password",
+        "street",
+        "number",
+        "zipCode",
+        "neighborhood",
+        "city"
+      })
   @DisplayName("Should reject null, empty and blank text in required fields")
   void shouldRequireNonBlankText(String field) {
     // Given
@@ -152,6 +172,7 @@ class CreateUserRequestTest {
     return Stream.of(
         arguments("name", "A " + "b".repeat(253)),
         arguments("email", email),
+        arguments("password", "Abc@1234" + "a".repeat(247)),
         arguments("street", "A".repeat(255)),
         arguments("number", "1".repeat(6)),
         arguments("complement", "A".repeat(255)),
@@ -196,6 +217,11 @@ class CreateUserRequestTest {
         arguments("phone", "1198765432", "Pattern"),
         arguments("email", "natasha.romanoff.example.com", "Email"),
         arguments("email", "natasha.romanoff@", "Email"),
+        arguments("password", "Abc@123", "Size"),
+        arguments("password", "12345@78", "Pattern"),
+        arguments("password", "Senha@abc", "Pattern"),
+        arguments("password", "Senha1234", "Pattern"),
+        arguments("password", "Senha 1234", "Pattern"),
         arguments("zipCode", "1234567", "Pattern"),
         arguments("zipCode", "123456789", "Pattern"),
         arguments("zipCode", "1234-5678", "Pattern"),
@@ -229,6 +255,8 @@ class CreateUserRequestTest {
         arguments("phone", "1151234567"),
         arguments("phone", "21987654321"),
         arguments("email", "natasha.romanoff+teste@example.com"),
+        arguments("password", "Abc@1234"),
+        arguments("password", "senha_123"),
         arguments("street", "Avenida dos Vingadores"),
         arguments("number", "S/N"),
         arguments("complement", null),
