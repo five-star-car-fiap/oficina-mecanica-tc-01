@@ -129,6 +129,34 @@ class CreateUserRequestTest {
             "login.password");
   }
 
+  static Stream<Arguments> passwordsByByteLength() {
+    return Stream.of(
+        arguments("Ab@1" + "ç".repeat(34), null),
+        arguments("Ab@1" + "ç".repeat(34) + "a", "passwordWithinByteLimit"),
+        arguments("Ab@1" + "ç".repeat(68), "passwordWithinByteLimit"),
+        arguments("Ab@1" + "ç".repeat(69), "password"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("passwordsByByteLength")
+  @DisplayName("Should limit the password to the 72 bytes supported by BCrypt")
+  void shouldLimitPasswordBytes(String password, String invalidField) {
+    // Given
+    final var login = new LoginRequest("natasha.romanoff@example.com", password);
+
+    // When
+    final var violations = validator.validate(login);
+
+    // Then
+    if (invalidField == null) {
+      assertThat(violations).isEmpty();
+    } else {
+      assertThat(violations)
+          .extracting(v -> v.getPropertyPath().toString())
+          .containsExactly(invalidField);
+    }
+  }
+
   private static Class<?> requestType(String field) {
     return switch (field) {
       case "name", "cpf", "cnpj" -> CreateUserRequest.class;
@@ -172,7 +200,7 @@ class CreateUserRequestTest {
     return Stream.of(
         arguments("name", "A " + "b".repeat(253)),
         arguments("email", email),
-        arguments("password", "Abc@1234" + "a".repeat(247)),
+        arguments("password", "Abc@1234" + "a".repeat(64)),
         arguments("street", "A".repeat(255)),
         arguments("number", "1".repeat(6)),
         arguments("complement", "A".repeat(255)),
