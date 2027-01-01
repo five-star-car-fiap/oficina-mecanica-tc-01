@@ -75,6 +75,12 @@ public class UserService {
     return persistenceMapper.toDomain(saved);
   }
 
+  @Transactional
+  public void delete(Long id) {
+    UserJpaEntity entity = findByIdOrThrow(id);
+    repository.delete(entity);
+  }
+
   private UserJpaEntity findByIdOrThrow(Long id) {
     return repository
         .findById(id)
