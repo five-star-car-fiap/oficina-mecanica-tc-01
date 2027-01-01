@@ -10,12 +10,29 @@ public record User(
     String cnpj,
     Contact contact,
     Address address,
+    LoginUserDetails loginUserDetails,
+    boolean active,
+    Role role,
     LocalDateTime createdAt,
     LocalDateTime updatedAt) {
 
   public static User create(
-      String name, String cpf, String cnpj, Contact contact, Address address) {
-    return new User(null, name, cpf, cnpj, contact, address, null, null);
+      String name,
+      String cpf,
+      String cnpj,
+      Contact contact,
+      Address address,
+      LoginUserDetails loginUserDetails) {
+    return builder()
+        .name(name)
+        .cpf(cpf)
+        .cnpj(cnpj)
+        .contact(contact)
+        .address(address)
+        .loginUserDetails(loginUserDetails)
+        .active(true)
+        .role(Role.CUSTOMER)
+        .build();
   }
 
   public User update(String name, String cpf, String cnpj, Contact contact, Address address) {
@@ -42,6 +59,9 @@ public record User(
         .cnpj(this.cnpj)
         .contact(this.contact)
         .address(this.address)
+        .loginUserDetails(this.loginUserDetails)
+        .active(this.active)
+        .role(this.role)
         .createdAt(this.createdAt)
         .updatedAt(this.updatedAt);
   }
@@ -58,7 +78,10 @@ public record User(
     private String cpf;
     private String cnpj;
     private Contact contact;
+    private LoginUserDetails loginUserDetails;
     private Address address;
+    private boolean active;
+    private Role role;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -92,6 +115,21 @@ public record User(
       return this;
     }
 
+    public Builder loginUserDetails(LoginUserDetails loginUserDetails) {
+      this.loginUserDetails = loginUserDetails;
+      return this;
+    }
+
+    public Builder active(boolean active) {
+      this.active = active;
+      return this;
+    }
+
+    public Builder role(Role role) {
+      this.role = role;
+      return this;
+    }
+
     public Builder createdAt(LocalDateTime createdAt) {
       this.createdAt = createdAt;
       return this;
@@ -103,7 +141,18 @@ public record User(
     }
 
     public User build() {
-      return new User(id, name, cpf, cnpj, contact, address, createdAt, updatedAt);
+      return new User(
+          id,
+          name,
+          cpf,
+          cnpj,
+          contact,
+          address,
+          loginUserDetails,
+          active,
+          role,
+          createdAt,
+          updatedAt);
     }
   }
 }
