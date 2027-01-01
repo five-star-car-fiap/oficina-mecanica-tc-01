@@ -7,6 +7,7 @@ public record UserResponse(
     String name,
     String cpf,
     String cnpj,
+    String email,
     ContactResponse contact,
     AddressResponse address,
     LocalDateTime createdAt,

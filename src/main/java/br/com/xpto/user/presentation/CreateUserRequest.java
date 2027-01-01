@@ -15,7 +15,8 @@ public record CreateUserRequest(
     @CNPJ @Pattern(regexp = "^[0-9]{14}$", message = "CNPJ must contain exactly 14 digits.")
         String cnpj,
     @NotNull(message = "Contact is required.") @Valid ContactRequest contact,
-    @NotNull(message = "Address is required.") @Valid AddressRequest address) {
+    @NotNull(message = "Address is required.") @Valid AddressRequest address,
+    @NotNull(message = "Login is required.") @Valid LoginRequest login) {
 
   @AssertTrue(message = "Either CPF or CNPJ must be provided, but not both.")
   public boolean isDocumentValid() {
